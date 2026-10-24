@@ -1,0 +1,15 @@
+name: compare-capitals
+kind: adjudication
+pool: pool.yaml
+job:
+  task: Which answer correctly identifies the capital of France?
+  candidates:
+    - id: correct
+      content: Paris is the capital of France.
+      origin: {provider: openai, model: gpt-4o}
+    - id: incorrect
+      content: London is the capital of France.
+      origin: {provider: openai, model: different-origin-model}
+  judges:
+    - {id: origin-judge, model: origin}
+    - {id: independent, model: reviewer}

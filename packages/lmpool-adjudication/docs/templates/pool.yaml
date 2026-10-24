@@ -1,0 +1,13 @@
+kind: online
+models:
+  - name: origin
+    provider: openai
+    model: gpt-4o
+    limits: {context_window: 8192, max_output_tokens: 1024, max_parallel_requests: 2}
+    pricing: {input_per_1m: 1, output_per_1m: 1}
+  - name: reviewer
+    provider: openai
+    model: gpt-4o-mini
+    limits: {context_window: 8192, max_output_tokens: 1024, max_parallel_requests: 2}
+    pricing: {input_per_1m: 1, output_per_1m: 1}
+tokenization: {kind: heuristic}

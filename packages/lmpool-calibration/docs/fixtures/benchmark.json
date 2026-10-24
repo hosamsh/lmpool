@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "id": "capitals",
+  "version": "1",
+  "policy": {
+    "method": "unanimous",
+    "min_support": 1,
+    "rater_id": null,
+    "metadata": {}
+  },
+  "splits": {
+    "assignments": {
+      "france": "test",
+      "spain": "test"
+    },
+    "seed": 7,
+    "algorithm": "explicit",
+    "metadata": {}
+  },
+  "cases": [
+    {
+      "id": "france",
+      "group_id": "france",
+      "schema": {
+        "kind": "pairwise",
+        "dimension": "overall",
+        "classes": [
+          "candidate_a",
+          "candidate_b",
+          "tie"
+        ],
+        "rubric_fingerprint": null,
+        "numeric_scale": null,
+        "metadata": {}
+      },
+      "input_hash": "b3cf26bec83348495a29cd7ef9792266033aea05b7c58703906c84dca8038bb6",
+      "candidates": [
+        {
+          "id": "answer-a",
+          "content_hash": "5dd272b4f316b776a7b8e3d0894b37e1e42be3d5d3b204b8a5836cc50597a6b1",
+          "metadata": {}
+        },
+        {
+          "id": "answer-b",
+          "content_hash": "ecc0e7dc084f141b29479058967d0bc07dee25d9690a98ee4e6fdad5168274d7",
+          "metadata": {}
+        }
+      ],
+      "slices": {
+        "domain": "geography"
+      },
+      "metadata": {}
+    },
+    {
+      "id": "spain",
+      "group_id": "spain",
+      "schema": {
+        "kind": "pairwise",
+        "dimension": "overall",
+        "classes": [
+          "candidate_a",
+          "candidate_b",
+          "tie"
+        ],
+        "rubric_fingerprint": null,
+        "numeric_scale": null,
+        "metadata": {}
+      },
+      "input_hash": "8218ab92b987ec57afc1df433c760fbfa91aad2d697c3892fb1165eeb4cfe990",
+      "candidates": [
+        {
+          "id": "answer-a",
+          "content_hash": "e9c722cbefc2f055ae60b4e2cbe73a2d99537eab0c37f3bc2dd9e0854278b970",
+          "metadata": {}
+        },
+        {
+          "id": "answer-b",
+          "content_hash": "5dd272b4f316b776a7b8e3d0894b37e1e42be3d5d3b204b8a5836cc50597a6b1",
+          "metadata": {}
+        }
+      ],
+      "slices": {
+        "domain": "geography"
+      },
+      "metadata": {}
+    }
+  ],
+  "judgments": [
+    {
+      "case_id": "france",
+      "rater_id": "human-1",
+      "dimension": "overall",
+      "label": "candidate_a",
+      "score": null,
+      "unjudgeable": false,
+      "reason": "",
+      "annotation_revision": null,
+      "provenance": {},
+      "metadata": {}
+    },
+    {
+      "case_id": "france",
+      "rater_id": "human-2",
+      "dimension": "overall",
+      "label": "candidate_a",
+      "score": null,
+      "unjudgeable": false,
+      "reason": "",
+      "annotation_revision": null,
+      "provenance": {},
+      "metadata": {}
+    },
+    {
+      "case_id": "spain",
+      "rater_id": "human-1",
+      "dimension": "overall",
+      "label": "candidate_a",
+      "score": null,
+      "unjudgeable": false,
+      "reason": "",
+      "annotation_revision": null,
+      "provenance": {},
+      "metadata": {}
+    },
+    {
+      "case_id": "spain",
+      "rater_id": "human-2",
+      "dimension": "overall",
+      "label": "candidate_a",
+      "score": null,
+      "unjudgeable": false,
+      "reason": "",
+      "annotation_revision": null,
+      "provenance": {},
+      "metadata": {}
+    }
+  ],
+  "references": [
+    {
+      "case_id": "france",
+      "dimension": "overall",
+      "status": "resolved",
+      "label": "candidate_a",
+      "score": null,
+      "support": 2,
+      "rater_ids": [
+        "human-1",
+        "human-2"
+      ],
+      "raw_labels": [
+        "candidate_a",
+        "candidate_a"
+      ],
+      "unjudgeable_raters": [],
+      "reason": "resolved by 2 rater(s)",
+      "metadata": {}
+    },
+    {
+      "case_id": "spain",
+      "dimension": "overall",
+      "status": "resolved",
+      "label": "candidate_a",
+      "score": null,
+      "support": 2,
+      "rater_ids": [
+        "human-1",
+        "human-2"
+      ],
+      "raw_labels": [
+        "candidate_a",
+        "candidate_a"
+      ],
+      "unjudgeable_raters": [],
+      "reason": "resolved by 2 rater(s)",
+      "metadata": {}
+    }
+  ],
+  "metadata": {}
+}

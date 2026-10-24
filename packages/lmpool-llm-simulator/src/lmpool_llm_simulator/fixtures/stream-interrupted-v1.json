@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "name": "stream-interrupted-v1",
+  "cases": [
+    {
+      "name": "interrupted",
+      "request": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Explain a circuit breaker in one sentence."
+          }
+        ],
+        "content": null,
+        "part_id": null,
+        "chunk_index": null,
+        "max_output_tokens": 80,
+        "temperature": null,
+        "response_format": null
+      },
+      "content": "A circuit breaker pauses calls after repeated failures.",
+      "model_name": "scripted-interrupted-v1",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 5
+      },
+      "stream_chunks": [
+        "A circuit breaker ",
+        "pauses calls after repeated failures."
+      ],
+      "stream_fault_after": 1,
+      "stream_fault": {
+        "classification": "transient",
+        "status_code": 503,
+        "message": "scripted stream interrupted"
+      }
+    }
+  ]
+}

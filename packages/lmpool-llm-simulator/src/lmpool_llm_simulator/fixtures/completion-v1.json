@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "name": "completion-v1",
+  "cases": [
+    {
+      "name": "single",
+      "request": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Summarize lmpool in one sentence."
+          }
+        ],
+        "content": null,
+        "part_id": null,
+        "chunk_index": null,
+        "max_output_tokens": 80,
+        "temperature": null,
+        "response_format": null
+      },
+      "content": "lmpool schedules typed requests within configured model capacity.",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 5
+      },
+      "model_name": "scripted-completion-v1"
+    },
+    {
+      "name": "topic-1",
+      "request": {
+        "messages": [
+          {
+            "role": "system",
+            "content": "Summarize each topic in one sentence."
+          }
+        ],
+        "content": "Capacity-aware model selection",
+        "part_id": "topic-1",
+        "chunk_index": null,
+        "max_output_tokens": 80,
+        "temperature": null,
+        "response_format": null
+      },
+      "content": "The pool selects eligible models within their configured capacity.",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 5
+      },
+      "model_name": "scripted-completion-v1"
+    },
+    {
+      "name": "topic-2",
+      "request": {
+        "messages": [
+          {
+            "role": "system",
+            "content": "Summarize each topic in one sentence."
+          }
+        ],
+        "content": "Durable job recovery",
+        "part_id": "topic-2",
+        "chunk_index": null,
+        "max_output_tokens": 80,
+        "temperature": null,
+        "response_format": null
+      },
+      "content": "Captured inputs and accepted outputs make durable jobs recoverable.",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 5
+      },
+      "model_name": "scripted-completion-v1"
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "id": "graph-capital",
+  "version": "1",
+  "policy": {
+    "method": "unanimous",
+    "min_support": 1,
+    "rater_id": null,
+    "metadata": {}
+  },
+  "splits": {
+    "assignments": {
+      "france": "test"
+    },
+    "seed": 7,
+    "algorithm": "explicit",
+    "metadata": {}
+  },
+  "cases": [
+    {
+      "id": "france",
+      "group_id": "france",
+      "schema": {
+        "kind": "pairwise",
+        "dimension": "overall",
+        "classes": [
+          "candidate_a",
+          "candidate_b",
+          "tie"
+        ],
+        "rubric_fingerprint": null,
+        "numeric_scale": null,
+        "metadata": {}
+      },
+      "input_hash": "b3cf26bec83348495a29cd7ef9792266033aea05b7c58703906c84dca8038bb6",
+      "candidates": [
+        {
+          "id": "answer-a",
+          "content_hash": "5dd272b4f316b776a7b8e3d0894b37e1e42be3d5d3b204b8a5836cc50597a6b1",
+          "metadata": {}
+        },
+        {
+          "id": "answer-b",
+          "content_hash": "ecc0e7dc084f141b29479058967d0bc07dee25d9690a98ee4e6fdad5168274d7",
+          "metadata": {}
+        }
+      ],
+      "slices": {
+        "domain": "geography"
+      },
+      "metadata": {}
+    }
+  ],
+  "judgments": [
+    {
+      "case_id": "france",
+      "rater_id": "human",
+      "dimension": "overall",
+      "label": "candidate_a",
+      "score": null,
+      "unjudgeable": false,
+      "reason": "",
+      "annotation_revision": null,
+      "provenance": {},
+      "metadata": {}
+    }
+  ],
+  "references": [
+    {
+      "case_id": "france",
+      "dimension": "overall",
+      "status": "resolved",
+      "label": "candidate_a",
+      "score": null,
+      "support": 1,
+      "rater_ids": [
+        "human"
+      ],
+      "raw_labels": [
+        "candidate_a"
+      ],
+      "unjudgeable_raters": [],
+      "reason": "resolved by 1 rater(s)",
+      "metadata": {}
+    }
+  ],
+  "metadata": {}
+}

@@ -1,0 +1,194 @@
+[
+  {
+    "ballot_id": "ccc8888159d4fca6b862700846e70ef14f923c30de3714507acc13ba32746c02",
+    "match_id": "65f762fbd34f48053fc85d5452e841d9d6e320f043aff313fcefe39f54bdaa61",
+    "task_receipt": "b3cf26bec83348495a29cd7ef9792266033aea05b7c58703906c84dca8038bb6",
+    "guidance_receipts": [],
+    "rubric_receipt": null,
+    "schema_kind": "pairwise",
+    "dimension": "overall",
+    "candidate_a": "answer-a",
+    "candidate_b": "answer-b",
+    "candidate_origins": {
+      "answer-a": {
+        "provider": "fixture",
+        "model": "origin-a"
+      },
+      "answer-b": {
+        "provider": "fixture",
+        "model": "origin-b"
+      }
+    },
+    "judge_id": "judge",
+    "judge_pool_model": "judge",
+    "judge_identity": {
+      "provider": "fixture",
+      "model": "judge-v1"
+    },
+    "presentation_order": "ab",
+    "status": "recorded",
+    "recusal_reason": null,
+    "verdict": "a",
+    "winner": "answer-a",
+    "reason": "Fixture response",
+    "metadata": {},
+    "actual_response_models": [
+      "judge-v1"
+    ],
+    "candidate_receipts": {
+      "answer-a": "5dd272b4f316b776a7b8e3d0894b37e1e42be3d5d3b204b8a5836cc50597a6b1",
+      "answer-b": "ecc0e7dc084f141b29479058967d0bc07dee25d9690a98ee4e6fdad5168274d7"
+    },
+    "probabilities": {
+      "candidate_a": 1.0,
+      "candidate_b": 0.0,
+      "tie": 0.0
+    },
+    "probability_contract": "0194151c6a704224b81062519e842f7bb6cb867c3d71e290493f82da36481ed9",
+    "source_run_id": "offline-fixture-france"
+  },
+  {
+    "ballot_id": "22845acc3c2f68f1c37d70a4fae0ce41732ff28d4cf0c4f3a6c898b4db740973",
+    "match_id": "65f762fbd34f48053fc85d5452e841d9d6e320f043aff313fcefe39f54bdaa61",
+    "task_receipt": "b3cf26bec83348495a29cd7ef9792266033aea05b7c58703906c84dca8038bb6",
+    "guidance_receipts": [],
+    "rubric_receipt": null,
+    "schema_kind": "pairwise",
+    "dimension": "overall",
+    "candidate_a": "answer-a",
+    "candidate_b": "answer-b",
+    "candidate_origins": {
+      "answer-a": {
+        "provider": "fixture",
+        "model": "origin-a"
+      },
+      "answer-b": {
+        "provider": "fixture",
+        "model": "origin-b"
+      }
+    },
+    "judge_id": "judge",
+    "judge_pool_model": "judge",
+    "judge_identity": {
+      "provider": "fixture",
+      "model": "judge-v1"
+    },
+    "presentation_order": "ba",
+    "status": "recorded",
+    "recusal_reason": null,
+    "verdict": "b",
+    "winner": "answer-a",
+    "reason": "Fixture response",
+    "metadata": {},
+    "actual_response_models": [
+      "judge-v1"
+    ],
+    "candidate_receipts": {
+      "answer-a": "5dd272b4f316b776a7b8e3d0894b37e1e42be3d5d3b204b8a5836cc50597a6b1",
+      "answer-b": "ecc0e7dc084f141b29479058967d0bc07dee25d9690a98ee4e6fdad5168274d7"
+    },
+    "probabilities": {
+      "candidate_a": 0.0,
+      "candidate_b": 1.0,
+      "tie": 0.0
+    },
+    "probability_contract": "0194151c6a704224b81062519e842f7bb6cb867c3d71e290493f82da36481ed9",
+    "source_run_id": "offline-fixture-france"
+  },
+  {
+    "ballot_id": "ccc8888159d4fca6b862700846e70ef14f923c30de3714507acc13ba32746c02",
+    "match_id": "65f762fbd34f48053fc85d5452e841d9d6e320f043aff313fcefe39f54bdaa61",
+    "task_receipt": "8218ab92b987ec57afc1df433c760fbfa91aad2d697c3892fb1165eeb4cfe990",
+    "guidance_receipts": [],
+    "rubric_receipt": null,
+    "schema_kind": "pairwise",
+    "dimension": "overall",
+    "candidate_a": "answer-a",
+    "candidate_b": "answer-b",
+    "candidate_origins": {
+      "answer-a": {
+        "provider": "fixture",
+        "model": "origin-a"
+      },
+      "answer-b": {
+        "provider": "fixture",
+        "model": "origin-b"
+      }
+    },
+    "judge_id": "judge",
+    "judge_pool_model": "judge",
+    "judge_identity": {
+      "provider": "fixture",
+      "model": "judge-v1"
+    },
+    "presentation_order": "ab",
+    "status": "recorded",
+    "recusal_reason": null,
+    "verdict": "a",
+    "winner": "answer-a",
+    "reason": "Fixture response",
+    "metadata": {},
+    "actual_response_models": [
+      "judge-v1"
+    ],
+    "candidate_receipts": {
+      "answer-a": "e9c722cbefc2f055ae60b4e2cbe73a2d99537eab0c37f3bc2dd9e0854278b970",
+      "answer-b": "5dd272b4f316b776a7b8e3d0894b37e1e42be3d5d3b204b8a5836cc50597a6b1"
+    },
+    "probabilities": {
+      "candidate_a": 1.0,
+      "candidate_b": 0.0,
+      "tie": 0.0
+    },
+    "probability_contract": "0194151c6a704224b81062519e842f7bb6cb867c3d71e290493f82da36481ed9",
+    "source_run_id": "offline-fixture-spain"
+  },
+  {
+    "ballot_id": "22845acc3c2f68f1c37d70a4fae0ce41732ff28d4cf0c4f3a6c898b4db740973",
+    "match_id": "65f762fbd34f48053fc85d5452e841d9d6e320f043aff313fcefe39f54bdaa61",
+    "task_receipt": "8218ab92b987ec57afc1df433c760fbfa91aad2d697c3892fb1165eeb4cfe990",
+    "guidance_receipts": [],
+    "rubric_receipt": null,
+    "schema_kind": "pairwise",
+    "dimension": "overall",
+    "candidate_a": "answer-a",
+    "candidate_b": "answer-b",
+    "candidate_origins": {
+      "answer-a": {
+        "provider": "fixture",
+        "model": "origin-a"
+      },
+      "answer-b": {
+        "provider": "fixture",
+        "model": "origin-b"
+      }
+    },
+    "judge_id": "judge",
+    "judge_pool_model": "judge",
+    "judge_identity": {
+      "provider": "fixture",
+      "model": "judge-v1"
+    },
+    "presentation_order": "ba",
+    "status": "recorded",
+    "recusal_reason": null,
+    "verdict": "b",
+    "winner": "answer-a",
+    "reason": "Fixture response",
+    "metadata": {},
+    "actual_response_models": [
+      "judge-v1"
+    ],
+    "candidate_receipts": {
+      "answer-a": "e9c722cbefc2f055ae60b4e2cbe73a2d99537eab0c37f3bc2dd9e0854278b970",
+      "answer-b": "5dd272b4f316b776a7b8e3d0894b37e1e42be3d5d3b204b8a5836cc50597a6b1"
+    },
+    "probabilities": {
+      "candidate_a": 0.0,
+      "candidate_b": 1.0,
+      "tie": 0.0
+    },
+    "probability_contract": "0194151c6a704224b81062519e842f7bb6cb867c3d71e290493f82da36481ed9",
+    "source_run_id": "offline-fixture-spain"
+  }
+]

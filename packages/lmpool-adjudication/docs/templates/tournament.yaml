@@ -1,0 +1,26 @@
+name: rank-four-candidates
+kind: tournament
+pool: pool.yaml
+failure:
+  continue_independent_work: false
+  max_attempts_per_unit: 1
+job:
+  task: Prefer the smaller number.
+  rounds: 3
+  seed: 37
+  candidates:
+    - id: "0"
+      content: "0"
+      origin: {provider: openai, model: gpt-4o}
+    - id: "1"
+      content: "1"
+      origin: {provider: openai, model: other-origin-1}
+    - id: "2"
+      content: "2"
+      origin: {provider: openai, model: other-origin-2}
+    - id: "3"
+      content: "3"
+      origin: {provider: openai, model: other-origin-3}
+  judges:
+    - {id: origin-judge, model: origin}
+    - {id: independent, model: reviewer}

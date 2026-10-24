@@ -1,0 +1,15 @@
+
+kind: online
+models:
+  - name: judge-mini
+    provider: openai
+    model: gpt-4o-mini
+    limits: {context_window: 128000, max_output_tokens: 16384, max_parallel_requests: 2}
+    pricing: {input_per_1m: 0.15, output_per_1m: 0.60}
+  - name: judge-full
+    provider: openai
+    model: gpt-4o
+    limits: {context_window: 128000, max_output_tokens: 16384, max_parallel_requests: 2}
+    pricing: {input_per_1m: 2.50, output_per_1m: 10.00}
+policy: {objective: cheapest}
+tokenization: {kind: heuristic, chars_per_token: 4}

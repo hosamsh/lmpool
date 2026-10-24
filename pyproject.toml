@@ -1,0 +1,65 @@
+[project]
+name = "lmpool-workspace"
+version = "0.1.0"
+license = "0BSD"
+license-files = ["LICENSE"]
+description = "Workspace shell for the lmpool package family."
+requires-python = ">=3.11"
+
+[dependency-groups]
+dev = [
+    "lmpool",
+    "lmpool-resilience",
+    "lmpool-batch",
+    "lmpool-runs",
+    "lmpool-providers[openai,anthropic,system-one]",
+    "lmpool-annotation[runs]",
+    "lmpool-adjudication[runs]",
+    "lmpool-calibration[runs,plots]",
+    "lmpool-llm-simulator",
+    "pytest>=9",
+    "pytest-asyncio>=1",
+    "ruff>=0.8.0",
+    "ty",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+lmpool = { workspace = true }
+lmpool-adjudication = { workspace = true }
+lmpool-annotation = { workspace = true }
+lmpool-batch = { workspace = true }
+lmpool-calibration = { workspace = true }
+lmpool-llm-simulator = { workspace = true }
+lmpool-providers = { workspace = true }
+lmpool-resilience = { workspace = true }
+lmpool-runs = { workspace = true }
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+
+extend-exclude = ["**/__*/*"]
+
+[tool.ty.src]
+exclude = ["**/__*/"]
+
+[tool.ruff.lint]
+select = ["B", "E", "F", "I", "RUF", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"packages/lmpool-runs/src/lmpool_runs/repository/attempts.py" = ["E501"]
+"packages/lmpool-runs/src/lmpool_runs/repository/ballots.py" = ["E501"]
+"packages/lmpool-runs/src/lmpool_runs/repository/batch_snapshots.py" = ["E501"]
+"packages/lmpool-runs/src/lmpool_runs/repository/forecast.py" = ["E501"]
+"packages/lmpool-runs/src/lmpool_runs/repository/leases.py" = ["E501"]
+"packages/lmpool-runs/src/lmpool_runs/repository/parts.py" = ["E501"]
+"packages/lmpool-runs/src/lmpool_runs/repository/runs.py" = ["E501"]
+"packages/lmpool-runs/src/lmpool_runs/repository/schema.py" = ["E501"]
+"packages/lmpool-runs/src/lmpool_runs/repository/work_units.py" = ["E501"]

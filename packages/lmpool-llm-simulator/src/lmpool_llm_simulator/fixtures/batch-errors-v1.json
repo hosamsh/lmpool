@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "name": "batch-errors-v1",
+  "cases": [
+    {
+      "name": "greeting",
+      "request": {
+        "messages": [
+          {
+            "role": "system",
+            "content": "Summarize the input in one sentence."
+          }
+        ],
+        "content": "Hello from a real provider batch.",
+        "part_id": "greeting",
+        "chunk_index": null,
+        "max_output_tokens": 80,
+        "temperature": null,
+        "response_format": null
+      },
+      "content": "The batch greeting was accepted.",
+      "model_name": "scripted-batch-v1",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 5
+      }
+    },
+    {
+      "name": "bad",
+      "request": {
+        "messages": [
+          {
+            "role": "system",
+            "content": "Summarize the input in one sentence."
+          }
+        ],
+        "content": "Reject this batch item.",
+        "part_id": "bad",
+        "chunk_index": null,
+        "max_output_tokens": 80,
+        "temperature": null,
+        "response_format": null
+      },
+      "content": "rejected",
+      "model_name": "scripted-batch-v1",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 5
+      },
+      "batch_error": "scripted invalid batch item"
+    }
+  ]
+}

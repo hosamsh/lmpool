@@ -1,0 +1,53 @@
+[project]
+name = "lmpool-calibration"
+version = "0.1.0"
+license = "0BSD"
+license-files = ["LICENSE"]
+readme = "README.md"
+description = "Measure captured judge protocols against immutable human reference benchmarks."
+requires-python = ">=3.11"
+dependencies = ["lmpool>=0.1.0,<0.2.0", "lmpool-adjudication>=0.1.0,<0.2.0"]
+authors = [{ name = "hosamsh" }]
+keywords = ["llm", "llm-as-judge", "calibration", "evaluation"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Documentation = "https://github.com/hosamsh/lmpool/blob/master/README.md"
+Source = "https://github.com/hosamsh/lmpool"
+Issues = "https://github.com/hosamsh/lmpool/issues"
+
+[project.optional-dependencies]
+runs = ["lmpool-runs>=0.1.0,<0.2.0"]
+plots = ["matplotlib>=3.8", "pillow>=13.0.0"]
+
+[project.entry-points."lmpool.job_compilers"]
+judge_calibration_evaluation = "lmpool_calibration.runs.compiler:JudgeCalibrationEvaluationCompiler"
+judge_calibration_apply = "lmpool_calibration.runs.apply:JudgeCalibrationApplyCompiler"
+
+[project.entry-points."lmpool.cli"]
+calibration = "lmpool_calibration.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lmpool_calibration"]
+
+[tool.uv.sources]
+lmpool-runs = { workspace = true }
+lmpool = { workspace = true }
+lmpool-adjudication = { workspace = true }
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/README.md", "/LICENSE", "/pyproject.toml"]

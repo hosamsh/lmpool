@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "name": "decision-fault-v1",
+  "cases": [
+    {
+      "name": "rollout",
+      "request": {
+        "state": "A monitored regional rollout with a tested rollback.",
+        "questions": [
+          {
+            "kind": "boolean",
+            "value": {
+              "question_id": "safe",
+              "instructions": "Is this rollout safe?"
+            }
+          },
+          {
+            "kind": "choice",
+            "value": {
+              "question_id": "action",
+              "instructions": "Choose the next action.",
+              "options": [
+                "ship",
+                "hold"
+              ]
+            }
+          },
+          {
+            "kind": "score",
+            "value": {
+              "question_id": "readiness",
+              "instructions": "Rate release readiness.",
+              "levels": [
+                "low",
+                "high"
+              ]
+            }
+          }
+        ]
+      },
+      "content": "typed decisions",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 5
+      },
+      "model_name": "scripted-decisions-v1",
+      "answers": {
+        "safe": {
+          "probability_true": 0.9
+        },
+        "action": {
+          "choice": "ship",
+          "distribution": {
+            "ship": 0.9,
+            "hold": 0.1
+          }
+        },
+        "readiness": {
+          "level": "high"
+        }
+      },
+      "faults": [
+        {
+          "classification": "structural",
+          "message": "scripted decision deployment unavailable"
+        }
+      ]
+    }
+  ]
+}

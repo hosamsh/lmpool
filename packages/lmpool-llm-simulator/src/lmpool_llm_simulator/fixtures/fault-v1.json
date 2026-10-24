@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "name": "fault-v1",
+  "cases": [
+    {
+      "name": "recovery",
+      "request": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply ready after recovery."
+          }
+        ],
+        "content": null,
+        "part_id": null,
+        "chunk_index": null,
+        "max_output_tokens": 1024,
+        "temperature": null,
+        "response_format": null
+      },
+      "content": "ready",
+      "model_name": "scripted-recovery-v1",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 5
+      },
+      "faults": [
+        {
+          "classification": "transient",
+          "status_code": 503,
+          "message": "scripted temporary failure"
+        },
+        {
+          "classification": "transient",
+          "status_code": 429,
+          "retry_after": 0,
+          "message": "scripted rate limit"
+        }
+      ]
+    }
+  ]
+}

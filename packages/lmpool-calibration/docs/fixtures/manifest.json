@@ -1,0 +1,58 @@
+{
+  "benchmark_fingerprint": "0b247eb91c95c0457f71b237914e3cc1441a0a2478b24471fd8d62fbc427c147",
+  "slots": [
+    {
+      "case_id": "france",
+      "judge_id": "judge",
+      "identity": {
+        "provider": "fixture",
+        "model": "judge-v1"
+      },
+      "trial_id": "default",
+      "order": "ab",
+      "status": "missing",
+      "reason": "",
+      "metadata": {}
+    },
+    {
+      "case_id": "france",
+      "judge_id": "judge",
+      "identity": {
+        "provider": "fixture",
+        "model": "judge-v1"
+      },
+      "trial_id": "default",
+      "order": "ba",
+      "status": "missing",
+      "reason": "",
+      "metadata": {}
+    },
+    {
+      "case_id": "spain",
+      "judge_id": "judge",
+      "identity": {
+        "provider": "fixture",
+        "model": "judge-v1"
+      },
+      "trial_id": "default",
+      "order": "ab",
+      "status": "missing",
+      "reason": "",
+      "metadata": {}
+    },
+    {
+      "case_id": "spain",
+      "judge_id": "judge",
+      "identity": {
+        "provider": "fixture",
+        "model": "judge-v1"
+      },
+      "trial_id": "default",
+      "order": "ba",
+      "status": "missing",
+      "reason": "",
+      "metadata": {}
+    }
+  ],
+  "metadata": {}
+}

@@ -1,0 +1,46 @@
+[project]
+name = "lmpool"
+version = "0.1.0"
+license = "0BSD"
+license-files = ["LICENSE"]
+readme = "README.md"
+description = "Resilient, capacity-aware LLM job execution for Python."
+requires-python = ">=3.11"
+dependencies = [
+    "anyio>=4.14.2",
+    "lmpool-resilience>=0.1.0,<0.2.0",
+    "PyYAML>=6.0",
+    "tiktoken>=0.7.0",
+    "urllib3>=2.8.0",
+]
+authors = [{ name = "hosamsh" }]
+keywords = ["llm", "rate-limiting", "retry", "failover", "async"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Documentation = "https://github.com/hosamsh/lmpool/blob/master/README.md"
+Source = "https://github.com/hosamsh/lmpool"
+Issues = "https://github.com/hosamsh/lmpool/issues"
+
+[project.scripts]
+lmpool = "lmpool.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lmpool"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/README.md", "/LICENSE", "/pyproject.toml"]

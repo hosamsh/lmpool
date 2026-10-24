@@ -1,0 +1,42 @@
+[project]
+name = "lmpool-batch"
+version = "0.1.0"
+license = "0BSD"
+license-files = ["LICENSE"]
+readme = "README.md"
+description = "Provider batch execution (BatchPool) for lmpool."
+requires-python = ">=3.11"
+dependencies = [
+    "lmpool>=0.1.0,<0.2.0",
+]
+authors = [{ name = "hosamsh" }]
+keywords = ["llm", "batch", "openai", "anthropic"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Documentation = "https://github.com/hosamsh/lmpool/blob/master/README.md"
+Source = "https://github.com/hosamsh/lmpool"
+Issues = "https://github.com/hosamsh/lmpool/issues"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lmpool_batch"]
+
+[tool.uv.sources]
+lmpool = { workspace = true }
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/README.md", "/LICENSE", "/pyproject.toml"]

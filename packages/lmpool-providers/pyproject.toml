@@ -1,0 +1,51 @@
+[project]
+name = "lmpool-providers"
+version = "0.1.0"
+license = "0BSD"
+license-files = ["LICENSE"]
+readme = "README.md"
+description = "Maintained completion and decision provider adapters for lmpool."
+requires-python = ">=3.11"
+dependencies = ["lmpool>=0.1.0,<0.2.0"]
+authors = [{ name = "hosamsh" }]
+keywords = ["llm", "openai", "anthropic", "azure-openai"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Documentation = "https://github.com/hosamsh/lmpool/blob/master/README.md"
+Source = "https://github.com/hosamsh/lmpool"
+Issues = "https://github.com/hosamsh/lmpool/issues"
+
+[project.optional-dependencies]
+openai = ["openai>=1.0.0"]
+anthropic = ["anthropic>=1.13.0"]
+system-one = ["httpx>=0.27.0,<1.0.0"]
+
+[project.entry-points."lmpool.providers"]
+openai = "lmpool_providers.plugin:OPENAI"
+azure_openai = "lmpool_providers.plugin:AZURE_OPENAI"
+anthropic = "lmpool_providers.plugin:ANTHROPIC"
+system_one = "lmpool_providers.system_one.plugin:ADAPTER"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lmpool_providers"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/README.md", "/LICENSE", "/pyproject.toml"]
+
+[tool.uv.sources]
+lmpool = { workspace = true }

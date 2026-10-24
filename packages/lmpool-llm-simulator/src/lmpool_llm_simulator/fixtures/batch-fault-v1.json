@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "name": "batch-fault-v1",
+  "cases": [
+    {
+      "name": "greeting",
+      "request": {
+        "messages": [
+          {
+            "role": "system",
+            "content": "Summarize the input in one sentence."
+          }
+        ],
+        "content": "Hello from a real provider batch.",
+        "part_id": "greeting",
+        "chunk_index": null,
+        "max_output_tokens": 80,
+        "temperature": null,
+        "response_format": null
+      },
+      "content": "The batch greeting was accepted.",
+      "model_name": "scripted-batch-v1",
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 5
+      },
+      "faults": [
+        {
+          "classification": "transient",
+          "status_code": 503,
+          "message": "scripted batch submission failed"
+        }
+      ]
+    }
+  ]
+}

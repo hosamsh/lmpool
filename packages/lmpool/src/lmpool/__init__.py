@@ -1,0 +1,268 @@
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from .config import BatchExecutionConfig, PoolKind, TokenizationConfig, TokenizationKind
+from .connections import ConnectionBinding, ConnectionDescriptor, SecretRef
+from .contracts import (
+    AcceptedUnit,
+    DiagnosticSink,
+    ProviderCall,
+    SupportsBatchOperations,
+    SupportsBudgeting,
+    SupportsCheckpoints,
+    SupportsCompletion,
+    SupportsDecisions,
+    SupportsOnlineExecution,
+    SupportsProviderCall,
+    build_provider_call,
+)
+from .decision.types import (
+    BooleanAnswer,
+    BooleanQuestion,
+    ChoiceAnswer,
+    ChoiceQuestion,
+    DecisionAnswer,
+    DecisionBackend,
+    DecisionCall,
+    DecisionQuestion,
+    DecisionResult,
+    ScoreAnswer,
+    ScoreQuestion,
+)
+from .errors import (
+    BackendError,
+    BackendExhaustedError,
+    BatchBackendConfigurationError,
+    BatchCancellationError,
+    BatchCancelledError,
+    BatchError,
+    BatchFailedError,
+    BatchNotCompleteError,
+    BatchPlanningError,
+    BatchPollRetriesExhaustedError,
+    BatchPoolMismatchError,
+    BatchRefreshError,
+    BatchResultError,
+    BatchSnapshotError,
+    BatchSnapshotVersionError,
+    BatchSubmissionError,
+    BatchValidatorMismatchError,
+    CapacityTimeoutError,
+    ConfigurationError,
+    ConflictingQuotaError,
+    ContentFilterError,
+    CostPolicyError,
+    InvalidModelConfigError,
+    InvalidPolicyError,
+    InvalidRequestError,
+    InvalidSourceError,
+    LMPoolError,
+    ModelFitError,
+    NoBatchCapableModelsError,
+    NoModelsConfiguredError,
+    NonBatchablePoolError,
+    ProviderCapabilityError,
+    RateLimitedError,
+    RejectedResultError,
+    RequestError,
+    RequestTooLargeError,
+    SchedulingError,
+    StreamInterruptedError,
+    StructuredOutputError,
+    UnsupportedBackendError,
+    UnsupportedSchemaFeatureError,
+)
+from .execution.retry import RetryPolicy
+from .model import (
+    BatchLimits,
+    BatchModelConfig,
+    CostBound,
+    ModelLimits,
+    ModelPricing,
+    ModelSpec,
+    PoolPolicy,
+    SplitStrategy,
+)
+from .planning.budget import AdditionalInputCapacity, ModelAdditionalInputCapacity
+from .planning.estimator import HeuristicTokenEstimator, TokenEstimator
+from .planning.explanation import (
+    CandidateModelPreview,
+    CostForecast,
+    CostForecastProvider,
+    ForecastConfidence,
+    PartPlanPreview,
+    PlanPreview,
+    RejectedModelPreview,
+    UnitPlanPreview,
+)
+from .planning.tiktoken_estimator import TiktokenEstimator
+from .reduction import ReductionOptions
+from .request import CompletionRequest, Message, Part, RequestPreferences
+from .request_options import RequestOptions, RequestPreferenceOptions
+from .response import CompletionItem, CompletionResponse, Usage
+from .runtime import PoolRuntime, QuotaKey
+from .schema import pool_json_schema
+from .scoring import PolicyObjective
+from .splitting import (
+    ContentSplitter,
+    CsvSplitSpec,
+    JsonlSplitSpec,
+    MarkdownSplitSpec,
+    OversizedSplitUnitError,
+    PluginSplitSpec,
+    SplitKind,
+    TextBoundary,
+    TextSplitSpec,
+    infer_split_kind,
+    parse_split_spec,
+    split_content,
+)
+from .structured import ResponseFormat, StructuredOutputSpec
+from .tracing import FileJobTraceRecorder, JobTraceConfig, JobTraceRecorder
+
+if TYPE_CHECKING:
+    from .pool import OnlinePool, load_pool
+
+__all__ = [
+    "AcceptedUnit",
+    "AdditionalInputCapacity",
+    "BackendError",
+    "BackendExhaustedError",
+    "BatchBackendConfigurationError",
+    "BatchCancellationError",
+    "BatchCancelledError",
+    "BatchError",
+    "BatchExecutionConfig",
+    "BatchFailedError",
+    "BatchLimits",
+    "BatchModelConfig",
+    "BatchNotCompleteError",
+    "BatchPlanningError",
+    "BatchPollRetriesExhaustedError",
+    "BatchPoolMismatchError",
+    "BatchRefreshError",
+    "BatchResultError",
+    "BatchSnapshotError",
+    "BatchSnapshotVersionError",
+    "BatchSubmissionError",
+    "BatchValidatorMismatchError",
+    "BooleanAnswer",
+    "BooleanQuestion",
+    "CandidateModelPreview",
+    "CapacityTimeoutError",
+    "ChoiceAnswer",
+    "ChoiceQuestion",
+    "CompletionItem",
+    "CompletionRequest",
+    "CompletionResponse",
+    "ConfigurationError",
+    "ConflictingQuotaError",
+    "ConnectionBinding",
+    "ConnectionDescriptor",
+    "ContentFilterError",
+    "ContentSplitter",
+    "CostBound",
+    "CostForecast",
+    "CostForecastProvider",
+    "CostPolicyError",
+    "CsvSplitSpec",
+    "DecisionAnswer",
+    "DecisionBackend",
+    "DecisionCall",
+    "DecisionQuestion",
+    "DecisionResult",
+    "DiagnosticSink",
+    "FileJobTraceRecorder",
+    "ForecastConfidence",
+    "HeuristicTokenEstimator",
+    "InvalidModelConfigError",
+    "InvalidPolicyError",
+    "InvalidRequestError",
+    "InvalidSourceError",
+    "JobTraceConfig",
+    "JobTraceRecorder",
+    "JsonlSplitSpec",
+    "LMPoolError",
+    "MarkdownSplitSpec",
+    "Message",
+    "ModelAdditionalInputCapacity",
+    "ModelFitError",
+    "ModelLimits",
+    "ModelPricing",
+    "ModelSpec",
+    "NoBatchCapableModelsError",
+    "NoModelsConfiguredError",
+    "NonBatchablePoolError",
+    "OnlinePool",
+    "OversizedSplitUnitError",
+    "Part",
+    "PartPlanPreview",
+    "PlanPreview",
+    "PluginSplitSpec",
+    "PolicyObjective",
+    "PoolKind",
+    "PoolPolicy",
+    "PoolRuntime",
+    "ProviderCall",
+    "ProviderCapabilityError",
+    "QuotaKey",
+    "RateLimitedError",
+    "ReductionOptions",
+    "RejectedModelPreview",
+    "RejectedResultError",
+    "RequestError",
+    "RequestOptions",
+    "RequestPreferenceOptions",
+    "RequestPreferences",
+    "RequestTooLargeError",
+    "ResponseFormat",
+    "RetryPolicy",
+    "SchedulingError",
+    "ScoreAnswer",
+    "ScoreQuestion",
+    "SecretRef",
+    "SplitKind",
+    "SplitStrategy",
+    "StreamInterruptedError",
+    "StructuredOutputError",
+    "StructuredOutputSpec",
+    "SupportsBatchOperations",
+    "SupportsBudgeting",
+    "SupportsCheckpoints",
+    "SupportsCompletion",
+    "SupportsDecisions",
+    "SupportsOnlineExecution",
+    "SupportsProviderCall",
+    "TextBoundary",
+    "TextSplitSpec",
+    "TiktokenEstimator",
+    "TokenEstimator",
+    "TokenizationConfig",
+    "TokenizationKind",
+    "UnitPlanPreview",
+    "UnsupportedBackendError",
+    "UnsupportedSchemaFeatureError",
+    "Usage",
+    "build_provider_call",
+    "infer_split_kind",
+    "load_pool",
+    "parse_split_spec",
+    "pool_json_schema",
+    "split_content",
+]
+
+__version__ = "0.1.0"
+
+
+def __getattr__(name: str) -> object:
+    if name in {"OnlinePool", "load_pool"}:
+        from .pool import OnlinePool, load_pool
+
+        return {"OnlinePool": OnlinePool, "load_pool": load_pool}[name]
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(__all__))

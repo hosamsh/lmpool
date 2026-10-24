@@ -1,0 +1,16 @@
+kind: online
+models:
+  - name: haiku
+    provider: anthropic
+    model: claude-haiku-5-5
+    
+    limits: {context_window: 100000, max_output_tokens: 4096, max_parallel_requests: 2}
+    pricing:
+      input_per_1m: 0.10
+      output_per_1m: 0.50
+      cached_input_per_1m: 0.01
+      
+
+
+policy: {objective: cheapest}
+tokenization: {kind: heuristic, chars_per_token: 3}
