@@ -224,19 +224,37 @@ class GraphExecutionAdapter:
                     upstream,
                     tuple(states[dependency] for dependency in needs),
                 )
-            node_compiled = await _offload(self._compilers.compile, node_spec)
-            request = node_compiled.request
-            if upstream:
-                request = replace(
-                    request,
-                    messages=(
-                        *request.messages,
-                        Message.user(
-                            "Materialized upstream outputs:\n"
-                            + json.dumps(upstream, sort_keys=True)
-                        ),
-                    ),
+            template: CompiledJob | None = None
+            if node.get("inputs") and callable(
+                getattr(self._compilers.compiler(node_spec.kind), "compile_graph_node", None)
+            ):
+                parent_compiled = (await self._restored_run(run_id))[1]
+                templates = getattr(parent_compiled, "graph_node_jobs", {})
+                template = templates.get(part.id)
+            if template is not None and template.graph_input_materializer is not None:
+                materialized_job = await _offload(template.graph_input_materializer, upstream)
+                node_spec = replace(
+                    node_spec,
+                    job=materialized_job,
+                    raw={**node_spec.raw, "job": dict(materialized_job)},
+                    document_path=None,
                 )
+                node_compiled = await _offload(self._compilers.compile, node_spec)
+                request = node_compiled.request
+            else:
+                node_compiled = await _offload(self._compilers.compile, node_spec)
+                request = node_compiled.request
+                if upstream:
+                    request = replace(
+                        request,
+                        messages=(
+                            *request.messages,
+                            Message.user(
+                                "Materialized upstream outputs:\n"
+                                + json.dumps(upstream, sort_keys=True)
+                            ),
+                        ),
+                    )
             if node_spec.pool_path is None and node_spec.compile_pool_config is None:
                 raise ConfigurationError(f"graph node {part.id!r} requires a pool")
             pool = await self._pool_for_node(run_id, part.id, node_spec)

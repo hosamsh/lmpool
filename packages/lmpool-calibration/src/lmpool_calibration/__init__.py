@@ -34,6 +34,12 @@ from .fitting import (
     SelectionPolicy,
     fit_correction,
 )
+from .gate import (
+    EvaluationGateDecision,
+    EvaluationGatePolicy,
+    JudgeGateDecision,
+    evaluate_gate,
+)
 from .importing import (
     import_human_judgments_csv,
     load_human_judgments_csv,
@@ -105,11 +111,14 @@ __all__ = [
     "ComparisonReport",
     "CorrectionContext",
     "CorrectionMethod",
+    "EvaluationGateDecision",
+    "EvaluationGatePolicy",
     "EvaluationReport",
     "EvaluationSpec",
     "EvidenceManifest",
     "HumanJudgment",
     "ImportedProbabilityReport",
+    "JudgeGateDecision",
     "JudgmentEvidence",
     "PairwiseLabel",
     "ProbabilityEvalSpec",
@@ -135,6 +144,7 @@ __all__ = [
     "apply_scalar",
     "build_benchmark",
     "compare_protocols",
+    "evaluate_gate",
     "evaluate_imported_probabilities",
     "evaluate_judgments",
     "evaluate_probabilities",

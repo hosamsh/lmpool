@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
 
@@ -278,6 +279,59 @@ class AnnotationCompiler(IdentityJobProjections, InlineDocumentResolution):
             },
         )
 
+    def compile_graph_node(
+        self, spec: DeclarativeJobSpec, inputs: Mapping[str, CompiledJob]
+    ) -> CompiledJob:
+        if "records" not in inputs:
+            return self.compile(spec)
+        base_job = dict(spec.job)
+        upstream_compiled = inputs["records"]
+        provisional_records = [
+            {"id": part.id, "text": f"Pending accepted upstream output for {part.id}"}
+            for part in upstream_compiled.request.parts
+        ] or [{"id": "pending-1", "text": "Pending accepted upstream record"}]
+        existing_source = base_job.get("source")
+        source_options = (
+            {
+                key: value
+                for key, value in cast(Mapping[str, Any], existing_source).items()
+                if key not in {"kind", "path", "records", "resolved_from"}
+            }
+            if isinstance(existing_source, Mapping)
+            else {}
+        )
+        provisional_job = {
+            **base_job,
+            "source": {
+                **source_options,
+                "kind": "inline",
+                "records": provisional_records,
+            },
+        }
+        template = self.compile(replace(spec, job=provisional_job))
+
+        def materialize(values: Mapping[str, Any]) -> Mapping[str, Any]:
+            if "records" not in values:
+                raise ConfigurationError(
+                    "annotation graph node requires an upstream 'records' binding"
+                )
+            records = _materialize_upstream_records(values["records"])
+            return {
+                **base_job,
+                "source": {
+                    **source_options,
+                    "kind": "inline",
+                    "records": records,
+                },
+            }
+
+        return replace(
+            template,
+            input_schemas={"records": {}},
+            graph_input_materializer=materialize,
+            graph_input_materializer_id="lmpool.annotation.records-input:1",
+        )
+
     def project_result(self, result: object) -> object:
         items = getattr(result, "items", None)
         if not isinstance(items, Mapping):
@@ -500,6 +554,83 @@ def _content_fields(source: object) -> tuple[str, ...]:
     ):
         raise ConfigurationError("job.source.content_fields must contain non-empty field names")
     return tuple(value)
+
+
+def _materialize_upstream_records(raw: object) -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = []
+    if isinstance(raw, Mapping):
+        batch_records: list[dict[str, Any]] = []
+        all_annotation_batches = bool(raw)
+        for value in raw.values():
+            parsed: object = value
+            if isinstance(value, str):
+                try:
+                    parsed = json.loads(value)
+                except json.JSONDecodeError:
+                    all_annotation_batches = False
+                    break
+            if isinstance(parsed, Mapping):
+                parsed_map = cast(Mapping[str, Any], parsed)
+                batch_rows = parsed_map.get("records")
+                if isinstance(batch_rows, Sequence) and not isinstance(batch_rows, (str, bytes)):
+                    for item in batch_rows:
+                        if isinstance(item, Mapping):
+                            batch_records.append(
+                                _normalize_upstream_record_mapping(cast(Mapping[str, Any], item))
+                            )
+                        else:
+                            all_annotation_batches = False
+                            break
+                else:
+                    all_annotation_batches = False
+                    break
+            else:
+                all_annotation_batches = False
+                break
+        if all_annotation_batches and batch_records:
+            return batch_records
+        for part_id, value in raw.items():
+            text = (
+                value
+                if isinstance(value, str)
+                else json.dumps(value, sort_keys=True, ensure_ascii=False)
+            )
+            records.append({"id": str(part_id), "text": text})
+    elif isinstance(raw, Sequence) and not isinstance(raw, (str, bytes)):
+        for index, item in enumerate(raw):
+            if isinstance(item, Mapping):
+                records.append(
+                    _normalize_upstream_record_mapping(
+                        cast(Mapping[str, Any], item), fallback_id=f"record-{index + 1}"
+                    )
+                )
+            else:
+                records.append({"id": f"record-{index + 1}", "text": str(item)})
+    elif isinstance(raw, str) and raw:
+        records.append({"id": "record-1", "text": raw})
+    if not records:
+        raise ConfigurationError("upstream 'records' input produced zero annotation records")
+    return records
+
+
+def _normalize_upstream_record_mapping(
+    item: Mapping[str, Any], *, fallback_id: str = "record-1"
+) -> dict[str, Any]:
+    record: dict[str, Any] = {
+        str(key): value for key, value in item.items() if key != "annotations"
+    }
+    annotations = item.get("annotations")
+    if isinstance(annotations, Mapping):
+        for key, value in annotations.items():
+            record.setdefault(str(key), value)
+    record.setdefault("id", fallback_id)
+    if "text" not in record:
+        record["text"] = json.dumps(
+            {key: value for key, value in record.items() if key != "id"},
+            sort_keys=True,
+            ensure_ascii=False,
+        )
+    return record
 
 
 def _compact_json(value: object) -> str:

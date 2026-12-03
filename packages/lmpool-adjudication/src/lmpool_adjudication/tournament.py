@@ -9,8 +9,9 @@ from lmpool.errors import ConfigurationError
 from lmpool.serialization import canonical_hash
 
 from .aggregation import AdjudicationResult, aggregate_adjudication
+from .evidence import content_fingerprint
 from .models import AdjudicationSpec, BallotTarget, PresentationOrder
-from .preparation import PreparedAdjudication, prepare_adjudication
+from .preparation import PreparedAdjudication, _guidance_receipts, prepare_adjudication
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,16 +79,27 @@ class TournamentResult:
     complete: bool
 
 
-def tournament_slot_id(round_number: int, pair_number: int, judge_id: str, order: str) -> str:
-    return f"r{round_number:03d}-m{pair_number:03d}-{canonical_hash(judge_id)}-{order}"
+def tournament_slot_id(
+    round_number: int, pair_number: int, judge_id: str, order: str, *, prefix: str = ""
+) -> str:
+    return f"{prefix}r{round_number:03d}-m{pair_number:03d}-{canonical_hash(judge_id)}-{order}"
 
 
-def prepare_tournament_round(spec: TournamentSpec, round: TournamentRound) -> PreparedAdjudication:
+def prepare_tournament_round(
+    spec: TournamentSpec, round: TournamentRound, *, slot_prefix: str = ""
+) -> PreparedAdjudication:
     candidates = {candidate.id: candidate for candidate in spec.adjudication.candidates}
     seen: set[str] = set()
     if not 0 <= round.number < spec.round_count:
         raise ConfigurationError("tournament round number is out of range")
     targets: list[BallotTarget] = []
+    task_receipt = content_fingerprint(spec.adjudication.task)
+    guidance_receipts = _guidance_receipts(spec.adjudication)
+    rubric_receipt = (
+        None
+        if spec.adjudication.panel is None
+        else content_fingerprint(spec.adjudication.panel.rubric)
+    )
     for index, pair in enumerate(round.pairs):
         if pair.candidate_a == pair.candidate_b:
             raise ConfigurationError("a tournament candidate cannot face itself")
@@ -102,7 +114,9 @@ def prepare_tournament_round(spec: TournamentSpec, round: TournamentRound) -> Pr
             for order in PresentationOrder:
                 targets.append(
                     BallotTarget(
-                        tournament_slot_id(round.number, index, judge.id, order.value),
+                        tournament_slot_id(
+                            round.number, index, judge.id, order.value, prefix=slot_prefix
+                        ),
                         match_id,
                         first,
                         second,
@@ -112,6 +126,9 @@ def prepare_tournament_round(spec: TournamentSpec, round: TournamentRound) -> Pr
                         None
                         if spec.adjudication.panel is None
                         else spec.adjudication.panel.identity,
+                        task_receipt=task_receipt,
+                        guidance_receipts=guidance_receipts,
+                        rubric_receipt=rubric_receipt,
                     )
                 )
     if round.bye is not None:
@@ -124,7 +141,10 @@ def prepare_tournament_round(spec: TournamentSpec, round: TournamentRound) -> Pr
 
 
 def _standings(
-    spec: TournamentSpec, history: tuple[TournamentRoundResult, ...]
+    spec: TournamentSpec,
+    history: tuple[TournamentRoundResult, ...],
+    *,
+    slot_prefix: str = "",
 ) -> tuple[TournamentStanding, ...]:
     points = {candidate.id: Fraction() for candidate in spec.adjudication.candidates}
     matches = dict.fromkeys(points, 0)
@@ -134,7 +154,7 @@ def _standings(
     for number, result in enumerate(history):
         if result.round.number != number:
             raise ConfigurationError("tournament history must have consecutive round numbers")
-        prepared = prepare_tournament_round(spec, result.round)
+        prepared = prepare_tournament_round(spec, result.round, slot_prefix=slot_prefix)
         summary = aggregate_adjudication(prepared.targets, result.adjudication.ballots)
         if summary != result.adjudication:
             raise ConfigurationError("tournament round summary does not match its ballots")
@@ -163,13 +183,16 @@ def _standings(
 
 
 def plan_tournament_round(
-    spec: TournamentSpec, history: tuple[TournamentRoundResult, ...] = ()
+    spec: TournamentSpec,
+    history: tuple[TournamentRoundResult, ...] = (),
+    *,
+    slot_prefix: str = "",
 ) -> TournamentRound:
     if len(history) >= spec.round_count:
         raise ConfigurationError("all tournament rounds are already planned")
     if any(pair.missing_ballot_ids for result in history for pair in result.adjudication.pairs):
         raise ConfigurationError("settle every prior ballot before pairing the next round")
-    standings = _standings(spec, history)
+    standings = _standings(spec, history, slot_prefix=slot_prefix)
     prior = {
         frozenset((pair.candidate_a, pair.candidate_b))
         for result in history
@@ -225,14 +248,17 @@ def plan_tournament_round(
 
 
 def aggregate_tournament(
-    spec: TournamentSpec, history: tuple[TournamentRoundResult, ...]
+    spec: TournamentSpec,
+    history: tuple[TournamentRoundResult, ...],
+    *,
+    slot_prefix: str = "",
 ) -> TournamentResult:
     for index, result in enumerate(history):
-        if plan_tournament_round(spec, history[:index]) != result.round:
+        if plan_tournament_round(spec, history[:index], slot_prefix=slot_prefix) != result.round:
             raise ConfigurationError("tournament history does not match deterministic pairings")
     standings = tuple(
         sorted(
-            _standings(spec, history),
+            _standings(spec, history, slot_prefix=slot_prefix),
             key=lambda standing: (
                 -standing.points,
                 canonical_hash([spec.seed, standing.candidate_id]),

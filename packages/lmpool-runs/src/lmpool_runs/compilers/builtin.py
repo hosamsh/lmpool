@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
 
-from lmpool.config import load_pool_config
+from lmpool.config import PoolConfig, load_pool_config
 from lmpool.errors import ConfigurationError
 from lmpool.reduction import ReductionOptions
 from lmpool.request import CompletionRequest, Part
@@ -306,6 +307,37 @@ class PanelCompiler(IdentityJobProjections, InlineDocumentResolution):
             ballot_extractor_id="lmpool.panel.ballots:1",
         )
 
+    def compile_graph_node(
+        self, spec: DeclarativeJobSpec, inputs: Mapping[str, CompiledJob]
+    ) -> CompiledJob:
+        if "input" not in inputs:
+            return self.compile(spec)
+        base_job = dict(spec.job)
+        provisional = (
+            base_job
+            if base_job.get("input") is not None
+            else {**base_job, "input": {"content": "Pending accepted upstream input"}}
+        )
+        template = self.compile(replace(spec, job=provisional))
+
+        def materialize(values: Mapping[str, Any]) -> Mapping[str, Any]:
+            if "input" not in values:
+                raise ConfigurationError("panel graph node requires an upstream 'input' binding")
+            raw_input = _decode_nested_json_payload(values["input"])
+            content = (
+                raw_input
+                if isinstance(raw_input, str)
+                else json.dumps(raw_input, sort_keys=True, ensure_ascii=False)
+            )
+            return {**base_job, "input": {"content": content}}
+
+        return replace(
+            template,
+            input_schemas={"input": {}},
+            graph_input_materializer=materialize,
+            graph_input_materializer_id="lmpool.panel.input:1",
+        )
+
     def resolve_job(
         self,
         job: Mapping[str, Any],
@@ -391,6 +423,7 @@ class GraphCompiler(IdentityJobProjections):
         root = spec.document_path.parent if spec.document_path else Path.cwd()
         compiled_nodes: dict[str, CompiledJob] = {}
         output_schemas: dict[str, Mapping[str, Any] | None] = {}
+        loaded_pools: dict[Path, PoolConfig] = {}
 
         def compile_node(node_id: str) -> None:
             if node_id in compiled_nodes:
@@ -405,9 +438,15 @@ class GraphCompiler(IdentityJobProjections):
                 raise ConfigurationError(f"jobs.{node_id}.pool is required")
             if node_spec.compile_pool_config is None:
                 assert node_spec.pool_path is not None
-                validate_pool_options(
-                    load_pool_config(node_spec.pool_path, limits=node_spec.document_limits)
-                )
+                resolved_pool_path = node_spec.pool_path.resolve()
+                pool_cfg = loaded_pools.get(resolved_pool_path)
+                if pool_cfg is None:
+                    pool_cfg = load_pool_config(
+                        node_spec.pool_path, limits=node_spec.document_limits
+                    )
+                    validate_pool_options(pool_cfg)
+                    loaded_pools[resolved_pool_path] = pool_cfg
+                node_spec = replace(node_spec, compile_pool_config=pool_cfg)
             compiler = self._compiler_for_node(node_spec.kind)
             descriptor = self._registry.descriptor(node_spec.kind) if self._registry else None
             if descriptor is not None and "standalone_only" in descriptor.capabilities:
@@ -427,7 +466,7 @@ class GraphCompiler(IdentityJobProjections):
                 if isinstance(bindings, Mapping)
                 else {}
             )
-            if graph_job:
+            if graph_job or (inputs and callable(getattr(compiler, "compile_graph_node", None))):
                 if self._registry is None:
                     raise RuntimeError("GraphCompiler must be registered")
                 compiled_nodes[node_id] = self._registry.compile_graph_node(node_spec, inputs)
@@ -619,6 +658,22 @@ def _graph_logical_item_ids(node_id: str, compiled: CompiledJob) -> tuple[str, .
         else:
             items.append(f"{node_id}:{part.id}")
     return tuple(items) or (node_id,)
+
+
+def _decode_nested_json_payload(value: Any) -> Any:
+    if isinstance(value, str):
+        try:
+            parsed = json.loads(value)
+        except json.JSONDecodeError:
+            return value
+        if isinstance(parsed, (Mapping, list)):
+            return _decode_nested_json_payload(parsed)
+        return value
+    if isinstance(value, Mapping):
+        return {str(key): _decode_nested_json_payload(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_decode_nested_json_payload(item) for item in value]
+    return value
 
 
 def _panel_input(value: object, spec: DeclarativeJobSpec) -> str:

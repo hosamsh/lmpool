@@ -35,6 +35,7 @@ from lmpool_adjudication import (
     aggregate_adjudication,
     ballot_document,
     expected_slot_document,
+    pairwise_targets,
     parse_judge_panel,
     prepare_adjudication,
 )
@@ -158,16 +159,77 @@ def _adjudication_spec(job: Mapping[str, Any], config: PoolConfig) -> Adjudicati
             key: item
             for key, item in job.items()
             if key
-            not in {"task", "candidates", "judges", "max_output_tokens", "panel", "probability"}
+            not in {
+                "task",
+                "candidates",
+                "prompt_groups",
+                "judges",
+                "max_output_tokens",
+                "panel",
+                "probability",
+            }
         },
         panel=parse_judge_panel(_mapping(job["panel"], "job.panel")) if "panel" in job else None,
         probability=_probability_contract(job),
     )
 
 
-def _prepare(job: Mapping[str, Any], config: PoolConfig) -> PreparedAdjudication:
+def _parse_prompt_groups(
+    job: Mapping[str, Any],
+) -> tuple[tuple[str, tuple[Mapping[str, Any], ...]], ...]:
+    raw_groups = expect_sequence(
+        job.get("prompt_groups"), "prompt_groups", error_cls=ConfigurationError
+    )
+    if not raw_groups:
+        raise ConfigurationError("prompt_groups must contain at least one prompt group")
+    seen_prompts: set[str] = set()
+    parsed: list[tuple[str, tuple[Mapping[str, Any], ...]]] = []
+    for raw in raw_groups:
+        group = _mapping(raw, "prompt_groups[]")
+        prompt_id = _string(group, "prompt_id")
+        if prompt_id in seen_prompts:
+            raise ConfigurationError(f"duplicate prompt_id in prompt_groups: {prompt_id!r}")
+        seen_prompts.add(prompt_id)
+        candidates = tuple(
+            _mapping(c, f"prompt_groups[{prompt_id}].candidates[]")
+            for c in expect_sequence(
+                group.get("candidates"),
+                f"prompt_groups[{prompt_id}].candidates",
+                error_cls=ConfigurationError,
+            )
+        )
+        parsed.append((prompt_id, candidates))
+    return tuple(parsed)
+
+
+def _prepare(
+    job: Mapping[str, Any], config: PoolConfig
+) -> tuple[PreparedAdjudication, tuple[tuple[str, tuple[str, ...], frozenset[str]], ...]]:
+    if "prompt_groups" in job and job["prompt_groups"] is not None:
+        groups = _parse_prompt_groups(job)
+        all_candidates: list[Mapping[str, Any]] = []
+        all_targets = []
+        group_meta: list[tuple[str, tuple[str, ...], frozenset[str]]] = []
+        for prompt_id, raw_candidates in groups:
+            group_spec = _adjudication_spec({**job, "candidates": raw_candidates}, config)
+            group_targets = pairwise_targets(group_spec)
+            all_candidates.extend(raw_candidates)
+            all_targets.extend(group_targets)
+            group_meta.append(
+                (
+                    prompt_id,
+                    tuple(c.id for c in group_spec.candidates),
+                    frozenset(t.match_id for t in group_targets),
+                )
+            )
+        combined_spec = _adjudication_spec({**job, "candidates": all_candidates}, config)
+        prepared = prepare_adjudication(combined_spec, targets=tuple(all_targets))
+        return (
+            replace(prepared, request=job_request(job, fallback=512).apply(prepared.request)),
+            tuple(group_meta),
+        )
     prepared = prepare_adjudication(_adjudication_spec(job, config))
-    return replace(prepared, request=job_request(job, fallback=512).apply(prepared.request))
+    return replace(prepared, request=job_request(job, fallback=512).apply(prepared.request)), ()
 
 
 def _extract_ballot(
@@ -198,6 +260,7 @@ def _extract_ballot(
 @dataclass(frozen=True, slots=True, kw_only=True)
 class _CompiledAdjudication(CompiledJob):
     prepared: PreparedAdjudication
+    prompt_groups: tuple[tuple[str, tuple[str, ...], frozenset[str]], ...] = ()
 
 
 class AdjudicationCompiler(IdentityJobProjections, InlineDocumentResolution):
@@ -229,6 +292,8 @@ class AdjudicationCompiler(IdentityJobProjections, InlineDocumentResolution):
                         "anyOf": [
                             {"required": ["candidates"]},
                             {"required": ["generation_prompt"]},
+                            {"required": ["generation_prompts"]},
+                            {"required": ["prompt_groups"]},
                         ],
                         "properties": {
                             "request": job_request_schema(fallback=512),
@@ -236,6 +301,16 @@ class AdjudicationCompiler(IdentityJobProjections, InlineDocumentResolution):
                             "panel": {"oneOf": [{"type": "string"}, {"type": "object"}]},
                             "probability": dict(PROBABILITY_CONTRACT_SCHEMA),
                             "generation_prompt": {"type": "string", "minLength": 1},
+                            "generation_prompts": {
+                                "oneOf": [
+                                    {"const": "*"},
+                                    {
+                                        "type": "array",
+                                        "items": {"type": "string", "minLength": 1},
+                                        "minItems": 1,
+                                    },
+                                ]
+                            },
                         },
                         "additionalProperties": True,
                     },
@@ -267,13 +342,14 @@ class AdjudicationCompiler(IdentityJobProjections, InlineDocumentResolution):
                 raise ConfigurationError("adjudication requires a pool configuration")
             config = load_pool_config(spec.pool_path)
         job = _resolved_job(spec)
-        prepared = _prepare(job, config)
+        prepared, prompt_groups = _prepare(job, config)
 
         def extract(part_id: str, output: str, models: tuple[str, ...]) -> tuple[BallotRecord, ...]:
             return _extract_ballot(prepared, part_id, output, models)
 
         return _CompiledAdjudication(
             prepared=prepared,
+            prompt_groups=prompt_groups,
             request=prepared.request,
             validator=prepared.validator,
             validator_id="lmpool.adjudication.verdict:2",
@@ -328,6 +404,53 @@ class AdjudicationCompiler(IdentityJobProjections, InlineDocumentResolution):
                 )
             )
         summary = aggregate_adjudication(prepared.targets, tuple(decoded))
+        pair_docs = [
+            {
+                "match_id": pair.match_id,
+                "candidate_a": pair.candidate_a,
+                "candidate_b": pair.candidate_b,
+                "expected_ballots": pair.expected_ballots,
+                "eligible_ballots": pair.eligible_ballots,
+                "answered_ballots": pair.answered_ballots,
+                "abstained_ballots": pair.abstained_ballots,
+                "recused_ballots": pair.recused_ballots,
+                "missing_ballot_ids": list(pair.missing_ballot_ids),
+                "score_a": None if pair.score_a is None else str(pair.score_a),
+                "winner": pair.winner,
+                "order_disagreements": list(pair.order_disagreements),
+                **(
+                    {
+                        "excluded_ballot_ids": [
+                            value.part_id
+                            for value in result.exclusions
+                            if value.part_id in pair.missing_ballot_ids
+                        ],
+                        "unresolved_ballot_ids": [
+                            part_id
+                            for part_id in pair.missing_ballot_ids
+                            if part_id not in {value.part_id for value in result.exclusions}
+                        ],
+                    }
+                    if result.acceptance is not None
+                    else {}
+                ),
+            }
+            for pair in summary.pairs
+        ]
+        prompt_summaries = (
+            {
+                "prompts": [
+                    {
+                        "prompt_id": prompt_id,
+                        "candidate_ids": list(cand_ids),
+                        "pairs": [p for p in pair_docs if p["match_id"] in match_ids],
+                    }
+                    for prompt_id, cand_ids, match_ids in compiled.prompt_groups
+                ]
+            }
+            if compiled.prompt_groups
+            else {}
+        )
         return {
             "run_id": result.run_id,
             "status": result.status.value,
@@ -357,39 +480,8 @@ class AdjudicationCompiler(IdentityJobProjections, InlineDocumentResolution):
                 }
                 for ballot in summary.ballots
             ],
-            "pairs": [
-                {
-                    "match_id": pair.match_id,
-                    "candidate_a": pair.candidate_a,
-                    "candidate_b": pair.candidate_b,
-                    "expected_ballots": pair.expected_ballots,
-                    "eligible_ballots": pair.eligible_ballots,
-                    "answered_ballots": pair.answered_ballots,
-                    "abstained_ballots": pair.abstained_ballots,
-                    "recused_ballots": pair.recused_ballots,
-                    "missing_ballot_ids": list(pair.missing_ballot_ids),
-                    "score_a": None if pair.score_a is None else str(pair.score_a),
-                    "winner": pair.winner,
-                    "order_disagreements": list(pair.order_disagreements),
-                    **(
-                        {
-                            "excluded_ballot_ids": [
-                                value.part_id
-                                for value in result.exclusions
-                                if value.part_id in pair.missing_ballot_ids
-                            ],
-                            "unresolved_ballot_ids": [
-                                part_id
-                                for part_id in pair.missing_ballot_ids
-                                if part_id not in {value.part_id for value in result.exclusions}
-                            ],
-                        }
-                        if result.acceptance is not None
-                        else {}
-                    ),
-                }
-                for pair in summary.pairs
-            ],
+            "pairs": pair_docs,
+            **prompt_summaries,
             "failures": result.failures,
             **(
                 {
