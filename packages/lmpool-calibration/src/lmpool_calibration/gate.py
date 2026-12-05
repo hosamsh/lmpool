@@ -351,9 +351,23 @@ def evaluate_gate(
     )
 
 
+GATE_EXIT_CODES: Mapping[RegressionOutcome, int] = {
+    RegressionOutcome.PASS: 0,
+    RegressionOutcome.FAIL: 1,
+    RegressionOutcome.INSUFFICIENT: 2,
+}
+
+
+def gate_exit_code(outcome: RegressionOutcome) -> int:
+    """Return the canonical CI exit code for a gate outcome (0=PASS, 1=FAIL, 2=INSUFFICIENT)."""
+    return GATE_EXIT_CODES[outcome]
+
+
 __all__ = [
+    "GATE_EXIT_CODES",
     "EvaluationGateDecision",
     "EvaluationGatePolicy",
     "JudgeGateDecision",
     "evaluate_gate",
+    "gate_exit_code",
 ]

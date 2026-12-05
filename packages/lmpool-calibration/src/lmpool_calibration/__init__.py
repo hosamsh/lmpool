@@ -35,10 +35,12 @@ from .fitting import (
     fit_correction,
 )
 from .gate import (
+    GATE_EXIT_CODES,
     EvaluationGateDecision,
     EvaluationGatePolicy,
     JudgeGateDecision,
     evaluate_gate,
+    gate_exit_code,
 )
 from .importing import (
     import_human_judgments_csv,
@@ -101,6 +103,7 @@ from .uncertainty import (
 )
 
 __all__ = [
+    "GATE_EXIT_CODES",
     "Benchmark",
     "BenchmarkCase",
     "BinningPolicy",
@@ -151,6 +154,7 @@ __all__ = [
     "evaluate_reference_evidence",
     "evaluate_regression",
     "fit_correction",
+    "gate_exit_code",
     "grouped_split",
     "import_human_judgments_csv",
     "load_human_judgments_csv",
