@@ -22,6 +22,7 @@ from lmpool.config import (
     load_pool_config,
     parse_pool_config,
 )
+from lmpool.connections import effective_secret_env
 from lmpool.documents import DocumentLimits
 from lmpool.errors import ConfigurationError, ModelFitError
 from lmpool.pool import OnlinePool
@@ -203,7 +204,7 @@ class RunServiceBase:
         self.compilers = compilers or default_compiler_registry()
         self.backends = dict(backends or {})
         self.application_config = application_config
-        self.environment = dict(os.environ if env is None else env)
+        self.environment = effective_secret_env() if env is None else dict(env)
         if runtime_config is None and application_config is None and env is None:
             runtime_config = repository.runtime_config
         host = resolve_runtime_configuration(

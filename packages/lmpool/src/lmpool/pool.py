@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import os
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -9,7 +8,7 @@ from pathlib import Path
 from lmpool.backend_construction import _cleanup_failed, build_provider_backends
 from lmpool.backends.base import Backend
 from lmpool.config import PoolConfig, PoolKind, validate_pool_consumption
-from lmpool.connections import resolve_model_connections
+from lmpool.connections import effective_secret_env, resolve_model_connections
 from lmpool.contracts import AcceptedUnit
 from lmpool.decision.execution import DecisionExecutor
 from lmpool.decision.types import DecisionBackend, DecisionCall, DecisionResult
@@ -117,7 +116,7 @@ class OnlinePool:
         self.models = resolve_model_connections(
             self.models,
             registry=self.provider_registry,
-            env=dict(os.environ),
+            env=effective_secret_env(),
             injected=frozenset(backends or {}) | frozenset(decision_backends or {}),
         )
         validate_provider_models(self.models, self.provider_registry)

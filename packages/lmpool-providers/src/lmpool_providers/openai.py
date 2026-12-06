@@ -4,7 +4,6 @@ import inspect
 import io
 import json
 import math
-import os
 import threading
 import time
 from collections.abc import AsyncIterator, Mapping, Sequence
@@ -18,7 +17,7 @@ from lmpool.backends.base import (
     StreamEnd,
     create_usage,
 )
-from lmpool.connections import ConnectionBinding
+from lmpool.connections import ConnectionBinding, resolve_secret_env
 from lmpool.contracts import ProviderCall
 from lmpool.errors import (
     STRUCTURAL_STATUS_CODES,
@@ -392,8 +391,14 @@ class OpenAIBackend(_OpenAICompatibleBackend):
                 timeout=binding.timeout_seconds,
                 max_retries=0,
             )
-        if self._api_key is not None:
-            kwargs["api_key"] = self._api_key
+        resolved_key = (
+            self._api_key if self._api_key is not None else resolve_secret_env("OPENAI_API_KEY")
+        )
+        if resolved_key is not None:
+            kwargs["api_key"] = resolved_key
+        resolved_base = resolve_secret_env("OPENAI_BASE_URL")
+        if resolved_base:
+            kwargs["base_url"] = resolved_base
         if self._organization is not None:
             kwargs["organization"] = self._organization
         if self._timeout is not None:
@@ -474,14 +479,14 @@ class AzureOpenAIBackend(_OpenAICompatibleBackend):
                 timeout=binding.timeout_seconds,
                 max_retries=0,
             )
-        configured_endpoint = self._azure_endpoint or os.environ.get("AZURE_OPENAI_ENDPOINT")
+        configured_endpoint = self._azure_endpoint or resolve_secret_env("AZURE_OPENAI_ENDPOINT")
         azure_endpoint = _sanitize_azure_endpoint(configured_endpoint)
         if not azure_endpoint:
             raise BackendError(
                 "Azure OpenAI backend requires azure_endpoint or AZURE_OPENAI_ENDPOINT.",
                 classification=FailureKind.STRUCTURAL,
             )
-        api_key = self._api_key or os.environ.get("AZURE_OPENAI_API_KEY")
+        api_key = self._api_key or resolve_secret_env("AZURE_OPENAI_API_KEY")
         if not api_key:
             raise BackendError(
                 "Azure OpenAI backend requires api_key or AZURE_OPENAI_API_KEY.",
@@ -504,7 +509,7 @@ class AzureOpenAIBackend(_OpenAICompatibleBackend):
             "max_retries": 0,
             "api_version": (
                 self._api_version
-                or os.environ.get("AZURE_OPENAI_API_VERSION")
+                or resolve_secret_env("AZURE_OPENAI_API_VERSION")
                 or "2024-05-01-preview"
             ),
         }

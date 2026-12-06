@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import asyncio
 import inspect
-import os
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -12,7 +11,7 @@ from pathlib import Path
 from lmpool.backend_construction import build_provider_backends
 from lmpool.batch.protocol import BatchBackend
 from lmpool.config import BatchExecutionConfig, PoolConfig, PoolKind, validate_pool_consumption
-from lmpool.connections import resolve_model_connections
+from lmpool.connections import effective_secret_env, resolve_model_connections
 from lmpool.errors import (
     BatchBackendConfigurationError,
     BatchCancelledError,
@@ -76,7 +75,7 @@ class BatchPool:
         self.models = resolve_model_connections(
             self.models,
             registry=self.provider_registry,
-            env=dict(os.environ),
+            env=effective_secret_env(),
             injected=frozenset(backends or {}),
         )
         validate_provider_models(self.models, self.provider_registry)

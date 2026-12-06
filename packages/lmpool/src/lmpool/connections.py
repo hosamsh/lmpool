@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit, urlunsplit
@@ -27,6 +29,57 @@ CONNECTION_CONTRACT_VERSION = 1
 
 
 @dataclass(frozen=True, slots=True)
+class _ScopedSecretEnv:
+    env: Mapping[str, str]
+    strict: bool = False
+
+
+_SCOPED_SECRET_ENV: ContextVar[_ScopedSecretEnv | None] = ContextVar(
+    "lmpool_scoped_secret_env", default=None
+)
+
+
+@contextmanager
+def scoped_secret_env(
+    env: Mapping[str, str],
+    *,
+    strict: bool = False,
+) -> Iterator[None]:
+    """Bind async-task-isolated secret/connection environment variables without mutating os.environ.
+
+    When strict=True, SecretRef.resolve() and effective_secret_env() will not fall back to
+    process-global os.environ, preventing cross-tenant or host credential leakage.
+    """
+    frozen = {str(k): str(v) for k, v in env.items()}
+    token = _SCOPED_SECRET_ENV.set(_ScopedSecretEnv(env=frozen, strict=bool(strict)))
+    try:
+        yield
+    finally:
+        _SCOPED_SECRET_ENV.reset(token)
+
+
+def resolve_secret_env(name: str) -> str | None:
+    """Resolve an environment variable from the active scoped_secret_env (or os.environ)."""
+    scoped = _SCOPED_SECRET_ENV.get()
+    if scoped is not None:
+        if name in scoped.env:
+            return scoped.env[name]
+        if scoped.strict:
+            return None
+    return os.environ.get(name)
+
+
+def effective_secret_env() -> dict[str, str]:
+    """Return the effective environment mapping for connection resolution in the current task."""
+    scoped = _SCOPED_SECRET_ENV.get()
+    if scoped is None:
+        return dict(os.environ)
+    if scoped.strict:
+        return dict(scoped.env)
+    return {**os.environ, **scoped.env}
+
+
+@dataclass(frozen=True, slots=True)
 class SecretRef:
     env: str
 
@@ -47,7 +100,7 @@ class SecretRef:
         return cls(data["env"])
 
     def resolve(self) -> str:
-        value = os.environ.get(self.env)
+        value = resolve_secret_env(self.env)
         if not value:
             raise BackendError(
                 f"credential environment variable {self.env} is missing or empty",

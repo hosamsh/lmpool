@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import re
 import threading
 import time
@@ -12,7 +11,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast
 
 from lmpool.backends.base import BackendResult, StreamChunk, StreamEnd, create_usage
-from lmpool.connections import ConnectionBinding
+from lmpool.connections import ConnectionBinding, resolve_secret_env
 from lmpool.contracts import ProviderCall
 from lmpool.errors import (
     STRUCTURAL_STATUS_CODES,
@@ -112,7 +111,9 @@ class AnthropicBackend:
             )
 
         api_key = (
-            self._api_key or os.environ.get("ANTHR_API_KEY") or os.environ.get("ANTHROPIC_API_KEY")
+            self._api_key
+            or resolve_secret_env("ANTHR_API_KEY")
+            or resolve_secret_env("ANTHROPIC_API_KEY")
         )
         if not api_key:
             raise BackendError(
@@ -120,6 +121,9 @@ class AnthropicBackend:
                 classification=FailureKind.STRUCTURAL,
             )
         options: dict[str, Any] = {"api_key": api_key, "max_retries": 0}
+        resolved_base = resolve_secret_env("ANTHROPIC_BASE_URL")
+        if resolved_base:
+            options["base_url"] = resolved_base
         if self._timeout is not None:
             options["timeout"] = self._timeout
         return AsyncAnthropic(**options)

@@ -4,7 +4,14 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from .config import BatchExecutionConfig, PoolKind, TokenizationConfig, TokenizationKind
-from .connections import ConnectionBinding, ConnectionDescriptor, SecretRef
+from .connections import (
+    ConnectionBinding,
+    ConnectionDescriptor,
+    SecretRef,
+    effective_secret_env,
+    resolve_secret_env,
+    scoped_secret_env,
+)
 from .contracts import (
     AcceptedUnit,
     DiagnosticSink,
@@ -246,10 +253,13 @@ __all__ = [
     "UnsupportedSchemaFeatureError",
     "Usage",
     "build_provider_call",
+    "effective_secret_env",
     "infer_split_kind",
     "load_pool",
     "parse_split_spec",
     "pool_json_schema",
+    "resolve_secret_env",
+    "scoped_secret_env",
     "split_content",
 ]
 
