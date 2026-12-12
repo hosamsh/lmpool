@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
@@ -12,11 +11,13 @@ from lmpool.planning.budget import AdditionalInputCapacity, output_token_reserva
 from lmpool.planning.estimator import TokenEstimator
 from lmpool.planning.plan import ExecutionPlan
 from lmpool.request import CompletionRequest, Message
+from lmpool.request_options import ReasoningEffort
 from lmpool.response import CompletionResponse, Usage
 from lmpool.structured import ResponseFormat
 
 if TYPE_CHECKING:
     from lmpool.backends.base import BackendResult
+    from lmpool.execution.budget_guard import CostBudgetGuard
     from lmpool.execution.units import ExecutionObserver, ResultValidator
     from lmpool.model import ModelSpec, PoolPolicy
     from lmpool.planning.plan import ReduceRequest, WorkUnit
@@ -47,6 +48,7 @@ class ProviderCall:
     content: str | None = None
     max_output_tokens: int | None = None
     temperature: float | None = None
+    reasoning_effort: ReasoningEffort | None = None
     response_format: ResponseFormat | None = None
     unit_id: str | None = None
     part_id: str | None = None
@@ -127,14 +129,22 @@ def build_provider_call(
     messages = work_unit.messages
     if not messages and request is not None:
         messages = request.messages
+    requested_output_tokens = (
+        work_unit.requested_output_tokens
+        if work_unit.requested_output_tokens is not None
+        else (None if request is None else request.max_output_tokens)
+    )
+    supports_reasoning = getattr(model_spec, "supports_reasoning", None)
+    reasoning_effort = (
+        None if supports_reasoning is False or request is None else request.reasoning_effort
+    )
     return ProviderCall(
         model=model_spec.model,
         messages=tuple(messages),
         content=work_unit.content or None,
-        max_output_tokens=output_token_reservation(
-            model_spec, None if request is None else request.max_output_tokens
-        ),
+        max_output_tokens=output_token_reservation(model_spec, requested_output_tokens),
         temperature=None if request is None else request.temperature,
+        reasoning_effort=reasoning_effort,
         response_format=None if request is None else request.response_format,
         unit_id=work_unit.id,
         part_id=work_unit.part_id,
@@ -181,6 +191,7 @@ class SupportsOnlineExecution(Protocol):
         observer: ExecutionObserver | None = None,
         initial_completed: Sequence[AcceptedUnit] = (),
         max_attempts: int | None = None,
+        cost_budget_guard: CostBudgetGuard | None = None,
     ) -> CompletionResponse: ...
 
 

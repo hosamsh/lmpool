@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from lmpool_batch.models import BatchJobSnapshot
@@ -188,8 +187,8 @@ class BatchSnapshotsAggregate(RepositoryBase):
                         "INSERT INTO attempts(run_id,part_id,unit_id,generation,revision,status,"
                         "model_name,provider,cost,failure_code,failure_message,retryable,"
                         "failure_stage,started_at,finished_at,input_tokens,cached_input_tokens,"
-                        "cache_write_input_tokens,output_tokens,external_attempt_key) "
-                        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+                        "cache_write_input_tokens,output_tokens,requested_output_tokens,finish_reason,reasoning_tokens,external_attempt_key) "
+                        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
                         "ON CONFLICT(run_id,generation,external_attempt_key) "
                         "WHERE external_attempt_key IS NOT NULL "
                         "DO UPDATE SET status=excluded.status,"
@@ -199,6 +198,8 @@ class BatchSnapshotsAggregate(RepositoryBase):
                         "finished_at=excluded.finished_at,input_tokens=excluded.input_tokens,"
                         "cached_input_tokens=excluded.cached_input_tokens,"
                         "cache_write_input_tokens=excluded.cache_write_input_tokens,"
+                        "requested_output_tokens=excluded.requested_output_tokens,"
+                        "finish_reason=excluded.finish_reason,reasoning_tokens=excluded.reasoning_tokens,"
                         "output_tokens=excluded.output_tokens "
                         "WHERE excluded.status!='running' OR attempts.status='running'",
                         (
@@ -229,6 +230,9 @@ class BatchSnapshotsAggregate(RepositoryBase):
                             attempt.usage.cached_input_tokens,
                             attempt.usage.cache_write_input_tokens,
                             attempt.usage.output_tokens,
+                            attempt.requested_output_tokens,
+                            attempt.finish_reason,
+                            attempt.reasoning_tokens,
                             key,
                         ),
                     )

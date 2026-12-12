@@ -23,7 +23,7 @@ Provider-owned connection profiles now capture endpoint/account settings and
 credential references in envelope version 3. Provider clients resolve keys
 lazily. Typed host `RuntimeConfig` also composes workspace/env state/index paths,
 SQLite waits, coherent worker leases, polling and existing input budgets through
-CLI, services and indexed workers. Run schema 7 rejects older databases; host
+CLI, services and indexed workers. Run schema 8 rejects older databases. Host
 settings remain separate from captured job semantics. See the
 [workspace preview guide](https://github.com/hosamsh/lmpool/blob/master/packages/lmpool-runs/docs/guide.md#7-preview-workspace-configuration).
 

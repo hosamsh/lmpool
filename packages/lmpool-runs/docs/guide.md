@@ -620,7 +620,7 @@ repository/index must already match the service's SQLite/lease policy. Explicit
 budgets. `runtime=` still supplies the shared pool capacity ledger; it is separate
 from host `runtime_config`. Python performs no implicit workspace discovery.
 
-Run schema version 7 adds coordinated worker policy. Earlier schemas fail with an
+Run schema version 8 adds [attempt telemetry](configuration.md#reasoning-and-truncated-output). Earlier schemas fail with an
 actionable error and are never migrated or rewritten. Workload envelope version 3
 is unchanged. Host values are operational and do not enter workload semantic
 fingerprints. Runtime export/quota/tabular defaults now have typed consumers;

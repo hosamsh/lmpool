@@ -106,7 +106,11 @@ compiler also accepts `job.prompt` guidance and `job.request.max_output_tokens`
 or sequencing settings do not change this output cap. The previous flat and
 execution-nested output-cap locations are rejected with the canonical path.
 This block uses core `RequestOptions` validation and a core-generated schema
-for output cap, temperature and preferences. The compiler owns the response schema.
+for output cap, temperature, reasoning effort, expansion and preferences.
+The compiler owns the response schema. For reasoning models, set
+`job.request.reasoning_effort: low` to leave more room for annotation JSON.
+Online jobs can opt into [bounded retries](../../lmpool-runs/docs/configuration.md#reasoning-and-truncated-output)
+with `job.request.output_token_expansion.enabled: true`. Batch jobs use a fixed cap.
 `job.validation.allow_extra_annotations` defaults to false and governs both schema
 and acceptance. `job.batching.capacity_fraction` defaults to 0.9; explicit token
 caps must fit public capacity after sequencing context and wrappers are reserved.

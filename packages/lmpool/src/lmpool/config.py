@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import os
@@ -594,6 +593,8 @@ def _dump_model_spec(model: ModelSpec, raw: Mapping[str, Any]) -> dict[str, Any]
         }
     if model.quota_group is not None:
         spec["quota_group"] = model.quota_group
+    if model.supports_reasoning is not None:
+        spec["supports_reasoning"] = model.supports_reasoning
     if model.connection_profile is not None:
         spec["connection_profile"] = model.connection_profile
     if model.connection is not None:
@@ -621,6 +622,11 @@ def _parse_model_spec(value: object, path: str) -> ModelSpec:
             quality=_parse_quality(data.get("quality", 1.0), f"{path}.quality"),
             batch=_parse_batch(data.get("batch"), f"{path}.batch"),
             quota_group=_parse_quota_group(data.get("quota_group"), f"{path}.quota_group"),
+            supports_reasoning=_parse_optional_bool(
+                data.get("supports_reasoning"),
+                f"{path}.supports_reasoning",
+                InvalidModelConfigError,
+            ),
             provider_options=_parse_provider_options(
                 data.get("provider_options"), f"{path}.provider_options"
             ),
@@ -996,6 +1002,16 @@ def _parse_bool(
     if not isinstance(value, bool):
         raise error_type(f"{path} must be a boolean")
     return value
+
+
+def _parse_optional_bool(
+    value: object,
+    path: str,
+    error_type: type[ConfigurationError],
+) -> bool | None:
+    if value is None:
+        return None
+    return _parse_bool(value, path, error_type)
 
 
 def _parse_quality(value: object, path: str) -> float:

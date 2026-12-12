@@ -14,6 +14,7 @@ Pool defaults cannot supply `kind` or `models`; a selected pool must declare the
 | `models[].limits` | Context, output and parallel-request limits required | Account capacity; optional `tokens_per_minute` / `requests_per_minute`; `fit_margin` defaults to `0.05` |
 | `models[].pricing` | Input/output prices required | Per-million-token cost accounting; add cache and batch rates for those billing paths |
 | `models[].quota_group` | `null` | Coordinate deployment aliases sharing the same quota on one runtime |
+| `models[].supports_reasoning` | `null` | Set to `false` to omit reasoning controls for this deployment. See [provider mapping](../../lmpool-providers/docs/configuration.md#reasoning-effort). |
 | `models[].provider_options` | Empty | Provider-owned behavior, e.g. Anthropic effort/prompt caching; validated by that adapter |
 | `policy.objective` | `balanced` | Choose `cheapest`, `fastest` or `round_robin` instead |
 | `policy.allow_splitting`, `.split_strategy`, `.max_parallel_subrequests` | `true`, `fit_only`, `32` | Permit splitting with request/part consent; `throughput` may split fitting parts too |
@@ -38,6 +39,11 @@ those online-only blocks and active streaming/request deadlines.
 |---|---|---|
 | `max_output_tokens` | Owner-specific reservation | Positive integer or `null` to clear an inherited cap |
 | `temperature` | `null` | Finite number in `[0, 2]`, subject to provider support; `null` delegates to the provider |
+| `reasoning_effort` | `null` | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`. Use `null` to clear the inherited level. |
+| `output_token_expansion.enabled` | `false` | Enable online retries after length truncation. Batch requires a fixed cap. |
+| `output_token_expansion.multiplier` | `2.0` | Growth factor from 1.5 through 8. The next cap rounds up to a whole token. |
+| `output_token_expansion.max_tokens` | `null` | Optional positive ceiling on expansion, bounded by the deployment output limit. |
+| `output_token_expansion.max_expansions` | `2` | From 1 through 5 increases per candidate, independent of transport retries. |
 | `preferences.preferred_model_names` | `[]` | Unique pool aliases, ordered as preferences rather than hard eligibility constraints |
 | `preferences.timeout_seconds` | `null` | Positive seconds per online provider attempt; `null` removes the deadline |
 | `preferences.stream_transport` | `false` | Boolean; the final response is assembled before return |

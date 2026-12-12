@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -13,7 +12,13 @@ from lmpool.planning.plan import ExecutionPlan, ReduceUnit, WorkUnit
 from lmpool.planning.planner import Planner
 from lmpool.pool_options import PoolPlanningConfig
 from lmpool.reduction import ReductionOptions
-from lmpool.request import CompletionRequest, Message, Part, RequestPreferences
+from lmpool.request import (
+    CompletionRequest,
+    Message,
+    OutputTokenExpansion,
+    Part,
+    RequestPreferences,
+)
 from lmpool.serialization import canonical_hash, json_value
 from lmpool.structured import StructuredOutputSpec
 
@@ -109,6 +114,7 @@ def pool_fingerprint(models: Sequence[ModelSpec], policy: PoolPolicy) -> str:
                     for key, value in asdict(model.pricing).items()
                 },
                 "quality": model.quality,
+                "supports_reasoning": model.supports_reasoning,
                 "provider_options": _mutable(model.provider_options),
                 "batch": None if model.batch is None else asdict(model.batch),
                 "connection": None
@@ -166,6 +172,8 @@ def request_to_dict(request: CompletionRequest) -> dict[str, Any]:
         "response_format": response_format,
         "max_output_tokens": request.max_output_tokens,
         "temperature": request.temperature,
+        "reasoning_effort": request.reasoning_effort,
+        "output_token_expansion": json_value(request.output_token_expansion),
         "reduction": json_value(request.reduction),
         "metadata": _mutable(request.metadata),
         "preferences": {
@@ -201,6 +209,8 @@ def request_from_dict(value: Mapping[str, Any]) -> CompletionRequest:
         response_format=cast(Any, value.get("response_format")),
         max_output_tokens=cast(int | None, value.get("max_output_tokens")),
         temperature=cast(float | None, value.get("temperature")),
+        reasoning_effort=value.get("reasoning_effort"),
+        output_token_expansion=OutputTokenExpansion(**value["output_token_expansion"]),
         reduction=None
         if value.get("reduction") is None
         else ReductionOptions.from_mapping(value["reduction"]),

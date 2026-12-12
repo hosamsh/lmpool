@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -34,6 +33,8 @@ class BatchProviderResult:
     usage: Usage
     model_name: str
     raw_metadata: Mapping[str, Any] = field(default_factory=freeze)
+    finish_reason: str | None = None
+    reasoning_tokens: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,6 +42,8 @@ class BatchProviderError:
     custom_id: str
     message: str
     usage: Usage | None = None
+    finish_reason: str | None = None
+    reasoning_tokens: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

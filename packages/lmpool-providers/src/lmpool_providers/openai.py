@@ -9,7 +9,7 @@ import time
 from collections.abc import AsyncIterator, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, cast
 
-from lmpool.backends._openai_format import normalize_openai_request
+from lmpool.backends._openai_format import OPENAI_REASONING_EFFORT_LEVELS, normalize_openai_request
 from lmpool.backends.base import (
     BackendError,
     BackendResult,
@@ -23,17 +23,45 @@ from lmpool.errors import (
     STRUCTURAL_STATUS_CODES,
     ContentFilterError,
     FailureKind,
+    InvalidModelConfigError,
     InvalidRequestError,
     RateLimitedError,
     StructuredOutputError,
 )
 from lmpool.response import Usage
 from lmpool.structured import _parse_json_content
+from lmpool.telemetry import extract_reasoning_tokens, sanitize_finish_reason
+
+from ._reasoning import effort_problem
 
 if TYPE_CHECKING:
     from lmpool.batch.models import ProviderBatchRef
     from lmpool.batch.protocol import BatchItem, BatchProviderResults
     from lmpool.model import ModelSpec
+
+
+def validate_openai_model(model: ModelSpec) -> None:
+    unknown = set(model.provider_options) - {"reasoning_effort", "supported_reasoning_efforts"}
+    if unknown:
+        raise InvalidModelConfigError(
+            f"model {model.name!r}: unsupported provider_options: {', '.join(sorted(unknown))}"
+        )
+    problem = effort_problem(
+        model.provider_options,
+        pin="reasoning_effort",
+        subset="supported_reasoning_efforts",
+        levels=OPENAI_REASONING_EFFORT_LEVELS,
+        enabled=model.supports_reasoning,
+    )
+    if problem:
+        raise InvalidModelConfigError(f"model {model.name!r}: {problem}")
+
+
+def _finish_reason(response: object) -> str | None:
+    choices = _field(response, "choices")
+    if isinstance(choices, Sequence) and choices:
+        return sanitize_finish_reason(_field(choices[0], "finish_reason"))
+    return None
 
 
 class _OpenAICompatibleBackend:
@@ -101,6 +129,8 @@ class _OpenAICompatibleBackend:
             content = _content_from_response(response)
         except BackendError as malformed:
             malformed.usage = usage
+            malformed.finish_reason = _finish_reason(response)
+            malformed.reasoning_tokens = extract_reasoning_tokens(response)
             raise
         return BackendResult(
             content=content,
@@ -108,6 +138,8 @@ class _OpenAICompatibleBackend:
             model_name=str(getattr(response, "model", payload["model"])),
             latency=time.perf_counter() - started,
             raw_metadata=_raw_metadata(response),
+            finish_reason=_finish_reason(response),
+            reasoning_tokens=extract_reasoning_tokens(response),
         )
 
     def stream(self, call: ProviderCall) -> AsyncIterator[StreamChunk | StreamEnd]:
@@ -130,6 +162,8 @@ class _OpenAICompatibleBackend:
             ) from None
 
         finish_reason: str | None = None
+        reasoning_tokens: int | None = None
+        refused = False
         model_name = str(payload.get("model", call.model))
         usage: Usage | None = None
         try:
@@ -137,13 +171,15 @@ class _OpenAICompatibleBackend:
                 chunk_usage = getattr(chunk, "usage", None)
                 if chunk_usage is not None:
                     usage = _usage_from_response(chunk)
+                    reasoning_tokens = extract_reasoning_tokens(chunk_usage)
                 choices = getattr(chunk, "choices", None) or ()
                 if choices:
                     choice = choices[0]
                     chunk_finish = getattr(choice, "finish_reason", None)
                     if chunk_finish is not None:
-                        finish_reason = str(chunk_finish)
+                        finish_reason = sanitize_finish_reason(chunk_finish)
                     delta = getattr(choice, "delta", None)
+                    refused = refused or bool(getattr(delta, "refusal", None))
                     text = getattr(delta, "content", None)
                     if isinstance(text, str) and text:
                         yield StreamChunk(text=text)
@@ -152,11 +188,14 @@ class _OpenAICompatibleBackend:
             raise
         except Exception as exc:
             raise _provider_error(exc, self.provider_label, call.model) from None
+        if refused:
+            raise ContentFilterError("refusal", usage=usage, reasoning_tokens=reasoning_tokens)
         yield StreamEnd(
             usage=usage,
             model_name=model_name,
             finish_reason=finish_reason,
             raw_metadata={"streamed": True},
+            reasoning_tokens=reasoning_tokens,
         )
 
     def effective_limits(self, model_spec: ModelSpec) -> object:
@@ -326,7 +365,13 @@ class _OpenAICompatibleBackend:
                     content = _content_from_response(body)
                 except BackendError as rejected:
                     errors.append(
-                        BatchProviderError(custom_id=custom_id, message=str(rejected), usage=usage)
+                        BatchProviderError(
+                            custom_id=custom_id,
+                            message=str(rejected),
+                            usage=usage,
+                            finish_reason=rejected.finish_reason or _finish_reason(body),
+                            reasoning_tokens=extract_reasoning_tokens(body),
+                        )
                     )
                     continue
                 successes.append(
@@ -336,6 +381,8 @@ class _OpenAICompatibleBackend:
                         usage=usage,
                         model_name=model_name,
                         raw_metadata=entry,
+                        finish_reason=_finish_reason(body),
+                        reasoning_tokens=extract_reasoning_tokens(body),
                     )
                 )
         return BatchProviderResults(successes=tuple(successes), errors=tuple(errors))
@@ -601,14 +648,19 @@ def _raise_if_content_filtered(response: object, *, usage: Usage | None = None) 
     if not isinstance(choices, Sequence) or not choices:
         return
     finish_reason = _field(choices[0], "finish_reason")
+    message = _field(choices[0], "message")
+    if _field(message, "refusal"):
+        raise ContentFilterError(
+            "refusal", usage=usage, reasoning_tokens=extract_reasoning_tokens(response)
+        )
     if finish_reason != "content_filter":
         return
-    message = _field(choices[0], "message")
     annotation = _field(message, "content_filter_results")
     raise ContentFilterError(
         "content_filter",
         dict(annotation) if isinstance(annotation, Mapping) else None,
         usage=usage,
+        reasoning_tokens=extract_reasoning_tokens(response),
     )
 
 
@@ -670,7 +722,7 @@ def _raw_metadata(response: object) -> Mapping[str, Any]:
     if isinstance(response, Mapping):
         mapping = cast(Mapping[str, Any], response)
         return dict(mapping)
-    return {"response": repr(response)}
+    return {}
 
 
 def _field(

@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -34,10 +33,12 @@ class ExecutionObserver(Protocol):
         attempt: int,
         error: BaseException,
         usage: Usage | None,
+        *,
+        finish_reason: str | None = None,
+        reasoning_tokens: int | None = None,
     ) -> None: ...
 
-    async def attempt_deferred(self, assignment: Assignment, attempt: int) -> None:
-        ...
+    async def attempt_deferred(self, assignment: Assignment, attempt: int) -> None: ...
 
 
 class ExecutionError(RuntimeError):

@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import sqlite3
@@ -238,6 +237,9 @@ class AttemptDetailView:
     output_tokens: int
     output: str | None
     external_attempt_key: str | None
+    requested_output_tokens: int | None = None
+    finish_reason: str | None = None
+    reasoning_tokens: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -368,6 +370,9 @@ def _attempt_detail_from_row(row: sqlite3.Row) -> AttemptDetailView:
         output_tokens=int(row["output_tokens"]),
         output=row["output_text"],
         external_attempt_key=row["external_attempt_key"],
+        requested_output_tokens=row["requested_output_tokens"],
+        finish_reason=row["finish_reason"],
+        reasoning_tokens=row["reasoning_tokens"],
     )
 
 

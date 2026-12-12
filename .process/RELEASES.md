@@ -29,9 +29,11 @@ notes and a tag that differs from the manifests.
 Run schema and compiler identities are versioned separately: a package bump
 does not migrate a database or make an old compiler payload restorable. When
 a contract changes, change its version and document the new state path or
-restoration failure. Current contracts: run schema 7 (older databases are
+restoration failure. Current contracts: run schema 8 (older databases are
 rejected without rewriting), workload envelope 3, configuration capture 3,
-batch snapshot 2, provider contract 2. Compiler identities and upgrade
+batch snapshot 3, request options 3, provider contract 2.
+Use a new database path for new runs. Keep earlier snapshots and databases
+with the build that created them. Compiler identities and upgrade
 constraints are in
 [Unified configuration](../packages/lmpool-runs/docs/configuration.md#capture-and-existing-data).
 

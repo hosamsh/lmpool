@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -49,7 +48,13 @@ _COMPLETION_DESCRIPTOR = JobKindDescriptor(
     kind=JobKind.COMPLETION,
     title="Completion",
     description="Run one or more prompt parts through an LMPool.",
-    request_fields=("max_output_tokens", "temperature", "preferences"),
+    request_fields=(
+        "max_output_tokens",
+        "temperature",
+        "reasoning_effort",
+        "preferences",
+        "output_token_expansion",
+    ),
     configuration_fields=("reduction",),
     config_schema=_job_config_schema(
         JobKind.COMPLETION,
@@ -62,6 +67,8 @@ _COMPLETION_DESCRIPTOR = JobKindDescriptor(
                 "reduction": ReductionOptions.schema(),
                 "max_output_tokens": False,
                 "temperature": False,
+                "reasoning_effort": False,
+                "output_token_expansion": False,
                 "preferences": False,
                 "splittable": {"type": "boolean"},
                 "response_schema": {"type": ["object", "string"]},
@@ -83,7 +90,13 @@ _PANEL_DESCRIPTOR = JobKindDescriptor(
     kind=JobKind.PANEL,
     title="Panel",
     description="Run independent judges and an optional consolidation stage.",
-    request_fields=("max_output_tokens", "temperature", "preferences"),
+    request_fields=(
+        "max_output_tokens",
+        "temperature",
+        "reasoning_effort",
+        "preferences",
+        "output_token_expansion",
+    ),
     config_schema=_job_config_schema(
         JobKind.PANEL,
         job_schema={
@@ -114,7 +127,13 @@ _GRAPH_DESCRIPTOR = JobKindDescriptor(
     kind=JobKind.GRAPH,
     title="Graph",
     description="Compose registered job kinds into a durable dependency graph.",
-    request_fields=("max_output_tokens", "temperature", "preferences"),
+    request_fields=(
+        "max_output_tokens",
+        "temperature",
+        "reasoning_effort",
+        "preferences",
+        "output_token_expansion",
+    ),
     config_schema=_job_config_schema(
         JobKind.GRAPH,
         graph=True,

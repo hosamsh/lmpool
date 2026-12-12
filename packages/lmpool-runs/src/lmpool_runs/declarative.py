@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import os
@@ -308,7 +307,16 @@ def parse_job_spec(
 def compile_completion(spec: DeclarativeJobSpec) -> CompletionRequest:
     data = spec.job
     if (
-        any(name in data for name in ("max_output_tokens", "temperature", "preferences"))
+        any(
+            name in data
+            for name in (
+                "max_output_tokens",
+                "temperature",
+                "reasoning_effort",
+                "preferences",
+                "output_token_expansion",
+            )
+        )
         or "preferences" in spec.raw
     ):
         raise ConfigurationError("completion request controls must use job.request")

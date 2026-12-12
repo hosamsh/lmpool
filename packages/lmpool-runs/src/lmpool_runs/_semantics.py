@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -50,6 +49,8 @@ def _compiled_semantics(compiled: CompiledJob) -> Mapping[str, Any]:
         "splittable": request.splittable,
         "max_output_tokens": request.max_output_tokens,
         "temperature": request.temperature,
+        "reasoning_effort": request.reasoning_effort,
+        "output_token_expansion": json_value(request.output_token_expansion),
         "reduction": json_value(request.reduction),
         "preferences": json_value(request.preferences),
         "response_schema": _jsonable(getattr(response_format, "schema", None)),

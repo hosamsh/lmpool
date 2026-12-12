@@ -1,9 +1,8 @@
-
 from __future__ import annotations
 
 from collections.abc import Mapping
 
-RUN_SCHEMA_VERSION = 7
+RUN_SCHEMA_VERSION = 8
 
 
 _RUN_SCHEMA_COLUMNS: Mapping[str, frozenset[str]] = {
@@ -73,6 +72,9 @@ _RUN_SCHEMA_COLUMNS: Mapping[str, frozenset[str]] = {
             "cached_input_tokens",
             "cache_write_input_tokens",
             "output_tokens",
+            "requested_output_tokens",
+            "finish_reason",
+            "reasoning_tokens",
             "external_attempt_key",
             "output_text",
         }

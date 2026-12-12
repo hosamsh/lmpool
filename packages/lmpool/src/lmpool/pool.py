@@ -17,6 +17,7 @@ from lmpool.errors import (
     NoModelsConfiguredError,
     PoolClosedError,
 )
+from lmpool.execution.budget_guard import CostBudgetGuard
 from lmpool.execution.executor import Executor, ResultValidator
 from lmpool.execution.health import CircuitBreakerPolicy, HealthRegistry
 from lmpool.execution.retry import RetryPolicy
@@ -236,6 +237,7 @@ class OnlinePool:
         observer: ExecutionObserver | None = None,
         initial_completed: Sequence[AcceptedUnit] = (),
         max_attempts: int | None = None,
+        cost_budget_guard: CostBudgetGuard | None = None,
     ) -> CompletionResponse:
         self._assert_open()
         return await self.executor.execute(
@@ -246,6 +248,7 @@ class OnlinePool:
             observer=observer,
             initial_completed=initial_completed,
             max_attempts=max_attempts,
+            cost_budget_guard=cost_budget_guard,
         )
 
     async def complete(

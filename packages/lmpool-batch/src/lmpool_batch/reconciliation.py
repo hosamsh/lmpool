@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import asyncio
@@ -30,6 +29,7 @@ from lmpool.request import CompletionRequest
 from lmpool.runtime import QuotaKey
 from lmpool.serialization import canonical_hash
 from lmpool.structured import structured_metadata_for_content
+from lmpool.telemetry import sanitize_response_metadata
 
 from lmpool_batch import planning
 from lmpool_batch.assembly import assemble_response
@@ -392,6 +392,8 @@ async def _collect(
             attempt,
             status="rejected" if rejection else "accepted",
             usage=result.usage,
+            finish_reason=result.finish_reason,
+            reasoning_tokens=result.reasoning_tokens,
             cost=cost,
             error=rejection,
         )
@@ -407,7 +409,11 @@ async def _collect(
                 status="accepted",
                 attempts=attempts,
                 accepted=AcceptedBatchResult(
-                    result.content, result.usage, cost, result.model_name, result.raw_metadata
+                    result.content,
+                    result.usage,
+                    cost,
+                    result.model_name,
+                    sanitize_response_metadata(result.raw_metadata),
                 ),
             )
     for error in results.errors:
@@ -429,7 +435,13 @@ async def _collect(
 def _failed_attempt(
     attempt: BatchAttempt, error: BatchProviderError, model: ModelSpec
 ) -> BatchAttempt:
-    failed = replace(attempt, status="error", error=error.message)
+    failed = replace(
+        attempt,
+        status="error",
+        error=error.message,
+        finish_reason=error.finish_reason,
+        reasoning_tokens=error.reasoning_tokens,
+    )
     if error.usage is None:
         return failed
     return replace(failed, usage=error.usage, cost=_batch_cost(model, error.usage))
@@ -489,11 +501,12 @@ async def _submit_ready(
     for model_name, group in grouped.items():
         model = model_of(model_name)
         backend = backend_of(model_name)
+        calls = {unit.id: build_provider_call(unit, model, request) for unit, _, _ in group}
         items = [
             BatchItem(
                 custom_id=_custom_id(snapshot.id, unit.id, state.next_candidate),
                 line=backend.encode_request_line(
-                    build_provider_call(unit, model, request),
+                    calls[unit.id],
                     custom_id=_custom_id(snapshot.id, unit.id, state.next_candidate),
                 ),
                 work_unit_id=unit.id,
@@ -532,6 +545,7 @@ async def _submit_ready(
                     for item in shard:
                         state = units[item.work_unit_id]
                         failed_attempt = BatchAttempt(
+                            requested_output_tokens=calls[item.work_unit_id].max_output_tokens,
                             model_name=model_name,
                             submission_key=key,
                             custom_id=item.custom_id,
@@ -560,6 +574,7 @@ async def _submit_ready(
             for item in shard:
                 state = units[item.work_unit_id]
                 attempt = BatchAttempt(
+                    requested_output_tokens=calls[item.work_unit_id].max_output_tokens,
                     model_name=model_name,
                     submission_key=key,
                     custom_id=item.custom_id,

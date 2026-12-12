@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -10,6 +9,7 @@ from typing import Any
 from lmpool.config import PoolKind
 from lmpool.contracts import AcceptedUnit
 from lmpool.errors import ConfigurationError, ModelUnavailableError
+from lmpool.execution.budget_guard import CostBudgetGuard
 from lmpool.execution.retry import RetryExhaustedError
 from lmpool.planning.plan import ExecutionPlan
 from lmpool.pool import OnlinePool
@@ -50,6 +50,7 @@ class OnlineJobAdvance:
     __slots__ = (
         "_batch",
         "_compiled",
+        "_cost_budget_guard",
         "_max_attempts",
         "_parts_by_id",
         "_pool",
@@ -69,6 +70,7 @@ class OnlineJobAdvance:
         parts_by_id: Mapping[str, Part],
         compiled: CompiledJob,
         max_attempts: int,
+        cost_budget_guard: CostBudgetGuard | None = None,
     ) -> None:
         self._store = store
         self._batch = batch
@@ -78,6 +80,7 @@ class OnlineJobAdvance:
         self._parts_by_id = parts_by_id
         self._compiled = compiled
         self._max_attempts = max_attempts
+        self._cost_budget_guard = cost_budget_guard
 
     async def advance_part(self, context: ExecutionContext, part_id: str) -> AdvanceResult:
         return await self._advance_part(context, self._parts_by_id[part_id])
@@ -170,6 +173,7 @@ class OnlineJobAdvance:
                     on_accepted=context.checkpoints.record_accepted,
                     observer=self._store.durable_observer(run_id, generation=generation),
                     max_attempts=self._max_attempts,
+                    cost_budget_guard=self._cost_budget_guard,
                     initial_completed=await self._completed_checkpoints(run_id, part_plan),
                 )
             item = response.items.get(part.id)
@@ -290,15 +294,21 @@ class OnlineExecutionAdapter:
         worker_id: str,
     ) -> None:
         request = compiled.request
-        if (await self._store.status(run_id)).status is not RunStatus.WAITING:
+        guard = None
+        planning = (await self._store.status(run_id)).status is not RunStatus.WAITING
+        if planning:
             await self._store.transition_run(
                 run_id,
                 RunStatus.PLANNING,
                 expected_generation=generation,
             )
-            provider_request = compiled.provider_request()
-            if provider_request is not None:
-                preview = await _offload(pool.explain, provider_request)
+        provider_request = compiled.provider_request()
+        expanding = isinstance(pool, OnlinePool) and request.output_token_expansion.enabled
+        if provider_request is not None and (planning or expanding):
+            preview = await _offload(pool.explain, provider_request)
+            if isinstance(pool, OnlinePool) and pool.policy.max_estimated_cost is not None:
+                guard = CostBudgetGuard.from_plan(preview.plan, pool.policy)
+            if planning:
                 await self._store.record_plan_cost(
                     run_id,
                     preview.plan,
@@ -310,6 +320,7 @@ class OnlineExecutionAdapter:
                     preview.plan,
                     expected_generation=generation,
                 )
+        if planning:
             await self._store.transition_run(
                 run_id,
                 RunStatus.READY,
@@ -322,6 +333,7 @@ class OnlineExecutionAdapter:
         )
         parts = request.parts or (Part(id="result", content="", splittable=False),)
         job = OnlineJobAdvance(
+            cost_budget_guard=guard,
             store=self._store,
             batch=self._batch,
             settle_failure=self._settle_failure,

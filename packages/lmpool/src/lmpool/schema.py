@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
@@ -159,6 +158,11 @@ def _model_schema() -> dict[str, Any]:
                 {"limits": batch_limits},
             ),
             "quota_group": _text("Shared deployment quota identity across pools.", nullable=True),
+            "supports_reasoning": {
+                "description": "Set false to omit reasoning effort for this deployment.",
+                "type": ["boolean", "null"],
+                "default": None,
+            },
             "provider_options": _section(
                 "Provider-specific request settings validated by the provider adapter "
                 "when the pool is built, for example anthropic {effort: low}.",

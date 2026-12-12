@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -8,7 +7,13 @@ from lmpool.errors import ConfigurationError
 from lmpool.request_options import RequestOptions, Unset, request_options_schema
 from lmpool.validation import mutable_json
 
-REQUEST_FIELDS = ("max_output_tokens", "temperature", "preferences")
+REQUEST_FIELDS = (
+    "max_output_tokens",
+    "temperature",
+    "reasoning_effort",
+    "preferences",
+    "output_token_expansion",
+)
 
 
 def job_request(job: Mapping[str, Any], *, fallback: int) -> RequestOptions:

@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from decimal import Decimal
@@ -45,6 +44,7 @@ class _DurableExecutionObserver:
             unit_id=self.unit_id or assignment.work_unit.id,
             model_name=assignment.model_spec.name,
             provider=assignment.model_spec.provider,
+            requested_output_tokens=assignment.assignment.estimated_output_tokens,
             expected_generation=self.generation,
         )
         self._attempt_ids[self._key(assignment, attempt)] = attempt_id
@@ -67,6 +67,8 @@ class _DurableExecutionObserver:
             cache_write_input_tokens=result.usage.cache_write_input_tokens,
             output_tokens=result.usage.output_tokens,
             output=result.content,
+            finish_reason=result.finish_reason,
+            reasoning_tokens=result.reasoning_tokens,
         )
 
     async def attempt_failed(
@@ -75,6 +77,9 @@ class _DurableExecutionObserver:
         attempt: int,
         error: BaseException,
         usage: Usage | None,
+        *,
+        finish_reason: str | None = None,
+        reasoning_tokens: int | None = None,
     ) -> None:
         attempt_id = self._attempt_ids.pop(self._key(assignment, attempt))
         actual_cost = Decimal(0) if usage is None else cost_for(assignment.model_spec, usage)
@@ -88,6 +93,8 @@ class _DurableExecutionObserver:
             model_name=assignment.model_spec.name,
             provider=assignment.model_spec.provider,
             cost=actual_cost,
+            finish_reason=finish_reason,
+            reasoning_tokens=reasoning_tokens,
             failure_code=type(error).__name__,
             message=str(error),
             retryable=True,

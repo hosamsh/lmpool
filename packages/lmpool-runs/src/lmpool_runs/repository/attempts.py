@@ -1,7 +1,8 @@
-
 from __future__ import annotations
 
 from decimal import Decimal
+
+from lmpool.telemetry import sanitize_finish_reason, sanitize_reasoning_tokens
 
 from lmpool_runs._shared import _now
 from lmpool_runs.errors import RunNotFoundError
@@ -24,6 +25,7 @@ class AttemptsAggregate(RepositoryBase):
         unit_id: str | None = None,
         model_name: str | None = None,
         provider: str | None = None,
+        requested_output_tokens: int | None = None,
         expected_generation: int | None = None,
     ) -> int:
         with self._connect() as db:
@@ -33,7 +35,7 @@ class AttemptsAggregate(RepositoryBase):
                 (run_id,),
             ).fetchone()[0]
             cursor = db.execute(
-                "INSERT INTO attempts(run_id,part_id,unit_id,generation,revision,status,model_name,provider,started_at) VALUES(?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO attempts(run_id,part_id,unit_id,generation,revision,status,model_name,provider,requested_output_tokens,started_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
                 (
                     run_id,
                     part_id,
@@ -43,6 +45,7 @@ class AttemptsAggregate(RepositoryBase):
                     WorkStatus.RUNNING.value,
                     model_name,
                     provider,
+                    requested_output_tokens,
                     _now(),
                 ),
             )
@@ -120,6 +123,9 @@ class AttemptsAggregate(RepositoryBase):
         cached_input_tokens: int = 0,
         cache_write_input_tokens: int = 0,
         output_tokens: int = 0,
+        requested_output_tokens: int | None = None,
+        finish_reason: str | None = None,
+        reasoning_tokens: int | None = None,
         output: str | None = None,
         stage: str | None = None,
         status_code: int | None = None,
@@ -135,7 +141,7 @@ class AttemptsAggregate(RepositoryBase):
             if previous is None:
                 raise KeyError(f"Unknown attempt: {attempt_id}")
             db.execute(
-                "UPDATE attempts SET status=?,model_name=COALESCE(?,model_name),provider=COALESCE(?,provider),cost=?,failure_code=?,failure_message=?,retryable=?,failure_stage=?,failure_status_code=?,failure_provider_code=?,failure_retry_after_seconds=?,input_tokens=?,cached_input_tokens=?,cache_write_input_tokens=?,output_tokens=?,output_text=COALESCE(?,output_text),finished_at=? WHERE attempt_id=?",
+                "UPDATE attempts SET status=?,model_name=COALESCE(?,model_name),provider=COALESCE(?,provider),cost=?,failure_code=?,failure_message=?,retryable=?,failure_stage=?,failure_status_code=?,failure_provider_code=?,failure_retry_after_seconds=?,input_tokens=?,cached_input_tokens=?,cache_write_input_tokens=?,output_tokens=?,requested_output_tokens=COALESCE(?,requested_output_tokens),finish_reason=?,reasoning_tokens=?,output_text=COALESCE(?,output_text),finished_at=? WHERE attempt_id=?",
                 (
                     status,
                     model_name,
@@ -152,6 +158,9 @@ class AttemptsAggregate(RepositoryBase):
                     cached_input_tokens,
                     cache_write_input_tokens,
                     output_tokens,
+                    requested_output_tokens,
+                    sanitize_finish_reason(finish_reason),
+                    sanitize_reasoning_tokens(reasoning_tokens),
                     output,
                     _now(),
                     attempt_id,

@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -70,6 +69,7 @@ from .errors import (
     NoBatchCapableModelsError,
     NoModelsConfiguredError,
     NonBatchablePoolError,
+    OutputTruncatedError,
     ProviderCapabilityError,
     RateLimitedError,
     RejectedResultError,
@@ -81,6 +81,7 @@ from .errors import (
     UnsupportedBackendError,
     UnsupportedSchemaFeatureError,
 )
+from .execution.budget_guard import CostBudgetGuard
 from .execution.retry import RetryPolicy
 from .model import (
     BatchLimits,
@@ -106,8 +107,14 @@ from .planning.explanation import (
 )
 from .planning.tiktoken_estimator import TiktokenEstimator
 from .reduction import ReductionOptions
-from .request import CompletionRequest, Message, Part, RequestPreferences
-from .request_options import RequestOptions, RequestPreferenceOptions
+from .request import CompletionRequest, Message, OutputTokenExpansion, Part, RequestPreferences
+from .request_options import (
+    REASONING_EFFORT_LEVELS,
+    ReasoningEffort,
+    RequestOptions,
+    RequestOutputExpansionOptions,
+    RequestPreferenceOptions,
+)
 from .response import CompletionItem, CompletionResponse, Usage
 from .runtime import PoolRuntime, QuotaKey
 from .schema import pool_json_schema
@@ -126,13 +133,19 @@ from .splitting import (
     parse_split_spec,
     split_content,
 )
-from .structured import ResponseFormat, StructuredOutputSpec
+from .structured import (
+    ResponseFormat,
+    StructuredOutputSpec,
+    extract_reasoning_tokens,
+    sanitize_finish_reason,
+)
 from .tracing import FileJobTraceRecorder, JobTraceConfig, JobTraceRecorder
 
 if TYPE_CHECKING:
     from .pool import OnlinePool, load_pool
 
 __all__ = [
+    "REASONING_EFFORT_LEVELS",
     "AcceptedUnit",
     "AdditionalInputCapacity",
     "BackendError",
@@ -171,6 +184,7 @@ __all__ = [
     "ContentFilterError",
     "ContentSplitter",
     "CostBound",
+    "CostBudgetGuard",
     "CostForecast",
     "CostForecastProvider",
     "CostPolicyError",
@@ -203,6 +217,8 @@ __all__ = [
     "NoModelsConfiguredError",
     "NonBatchablePoolError",
     "OnlinePool",
+    "OutputTokenExpansion",
+    "OutputTruncatedError",
     "OversizedSplitUnitError",
     "Part",
     "PartPlanPreview",
@@ -216,11 +232,13 @@ __all__ = [
     "ProviderCapabilityError",
     "QuotaKey",
     "RateLimitedError",
+    "ReasoningEffort",
     "ReductionOptions",
     "RejectedModelPreview",
     "RejectedResultError",
     "RequestError",
     "RequestOptions",
+    "RequestOutputExpansionOptions",
     "RequestPreferenceOptions",
     "RequestPreferences",
     "RequestTooLargeError",
@@ -254,11 +272,13 @@ __all__ = [
     "Usage",
     "build_provider_call",
     "effective_secret_env",
+    "extract_reasoning_tokens",
     "infer_split_kind",
     "load_pool",
     "parse_split_spec",
     "pool_json_schema",
     "resolve_secret_env",
+    "sanitize_finish_reason",
     "scoped_secret_env",
     "split_content",
 ]

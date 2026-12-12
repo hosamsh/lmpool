@@ -24,3 +24,33 @@ the value behind the same credential reference is supported. See the
 for quota sharing and Python bindings. [System One profiles](system_one.md#connections)
 can route TypeSafe/Jev and Microsoft Decision models through the same provider.
 Scripted-provider profiles are deferred.
+
+## Reasoning effort
+
+Set `request_defaults.reasoning_effort` in a pool or override it in
+`job.request.reasoning_effort`. Use `null` to clear an inherited request level.
+The string `none` requests the lowest available effort. Model and deployment
+names never determine capabilities.
+
+| Provider | Native pin under `provider_options` | Allowed subset key | Native levels in order |
+|---|---|---|---|
+| OpenAI and Azure OpenAI | `reasoning_effort` | `supported_reasoning_efforts` | `none`, `minimal`, `low`, `medium`, `high`, `xhigh` |
+| Anthropic | `effort` | `supported_efforts` | `low`, `medium`, `high`, `xhigh`, `max` |
+
+For each model entry, `supports_reasoning: false` suppresses the request
+field and rules out any native pin or subset. Otherwise a native pin wins
+over the request. A subset must contain unique native levels and include
+any pin. With neither a pin nor a request level, the provider chooses.
+
+OpenAI and Azure map `max` to `xhigh`. Anthropic maps `none` and `minimal`
+to `low`. Other levels keep their names. If a subset excludes the target,
+the adapter picks the nearest level on the native scale. Ties favor the
+lower level for `none`, `minimal` and `low`, and the higher level otherwise.
+For example, add these fields to an Azure deployment that accepts only
+three levels. A request for `none` will send `low`.
+
+```yaml
+supports_reasoning: true
+provider_options:
+  supported_reasoning_efforts: [low, medium, high]
+```

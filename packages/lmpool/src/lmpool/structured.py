@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -10,6 +9,7 @@ from types import MappingProxyType
 from typing import Any, TypeAlias, cast
 
 from .errors import InvalidRequestError, StructuredOutputError, UnsupportedSchemaFeatureError
+from .telemetry import extract_reasoning_tokens, sanitize_finish_reason, sanitize_reasoning_tokens
 
 _OPENAI_RESPONSE_FORMAT_TYPES: frozenset[str] = frozenset({"json_object", "json_schema", "text"})
 
@@ -117,6 +117,126 @@ def structured_metadata_for_content(
             ),
         }
     )
+
+
+def extract_finish_reason(raw_metadata: Mapping[str, Any] | None) -> str | None:
+    if not isinstance(raw_metadata, Mapping):
+        return None
+    for key in ("finish_reason", "stop_reason"):
+        sanitized = sanitize_finish_reason(raw_metadata.get(key))
+        if sanitized is not None:
+            return sanitized
+    stream = raw_metadata.get("stream")
+    if isinstance(stream, Mapping):
+        sanitized = sanitize_finish_reason(stream.get("finish_reason"))
+        if sanitized is not None:
+            return sanitized
+    choices = raw_metadata.get("choices")
+    if isinstance(choices, Sequence) and not isinstance(choices, (str, bytes)) and choices:
+        first = choices[0]
+        if isinstance(first, Mapping):
+            sanitized = sanitize_finish_reason(first.get("finish_reason"))
+            if sanitized is not None:
+                return sanitized
+    return None
+
+
+def _has_model_refusal(raw_metadata: Mapping[str, Any] | None) -> bool:
+    if not isinstance(raw_metadata, Mapping):
+        return False
+    choices = raw_metadata.get("choices")
+    if isinstance(choices, Sequence) and not isinstance(choices, (str, bytes)) and choices:
+        first = choices[0]
+        if isinstance(first, Mapping):
+            message = first.get("message")
+            if isinstance(message, Mapping) and message.get("refusal"):
+                return True
+    return False
+
+
+def explain_structured_output_error(
+    exc: StructuredOutputError,
+    *,
+    content: str,
+    model_name: str | None = None,
+    raw_metadata: Mapping[str, Any] | None = None,
+    output_tokens: int | None = None,
+    max_output_tokens: int | None = None,
+    finish_reason: str | None = None,
+    reasoning_tokens: int | None = None,
+) -> StructuredOutputError:
+    """Enrich opaque JSON parse errors with safe structural telemetry (never raw text/bodies)."""
+    resolved_finish_reason = sanitize_finish_reason(finish_reason) or extract_finish_reason(
+        raw_metadata
+    )
+    resolved_reasoning_tokens = (
+        reasoning_tokens
+        if sanitize_reasoning_tokens(reasoning_tokens) is not None
+        else extract_reasoning_tokens(raw_metadata)
+    )
+    refused = _has_model_refusal(raw_metadata)
+    model_label = f"model {model_name!r}" if model_name else "model"
+    hit_limit = resolved_finish_reason in {"length", "max_tokens"} or (
+        output_tokens is not None
+        and max_output_tokens is not None
+        and max_output_tokens > 0
+        and output_tokens >= max_output_tokens
+    )
+    tokens_part = (
+        f"{output_tokens}/{max_output_tokens}"
+        if output_tokens is not None and max_output_tokens is not None
+        else f"{output_tokens}"
+        if output_tokens is not None
+        else "unknown"
+    )
+    reason_part = f", finish_reason={resolved_finish_reason!r}" if resolved_finish_reason else ""
+    reasoning_part = (
+        f", reasoning_tokens={resolved_reasoning_tokens}"
+        if resolved_reasoning_tokens is not None
+        else ""
+    )
+
+    if not content.strip():
+        if refused:
+            return StructuredOutputError(
+                f"{model_label} refused structured output request and returned no JSON.",
+                finish_reason=resolved_finish_reason,
+                reasoning_tokens=resolved_reasoning_tokens,
+            )
+        if hit_limit:
+            return StructuredOutputError(
+                f"{model_label} returned empty structured output after hitting max_output_tokens "
+                f"({tokens_part}{reason_part}{reasoning_part}). Reasoning models consume "
+                "max_output_tokens on internal thinking before emitting JSON - increase "
+                "max_output_tokens (e.g. 2048-4096) and retry.",
+                finish_reason=resolved_finish_reason,
+                reasoning_tokens=resolved_reasoning_tokens,
+            )
+        return StructuredOutputError(
+            f"{model_label} returned empty content when structured JSON was required "
+            f"(output_tokens={tokens_part}{reason_part}).",
+            finish_reason=resolved_finish_reason,
+            reasoning_tokens=resolved_reasoning_tokens,
+        )
+
+    if resolved_finish_reason in {"length", "max_tokens"}:
+        return StructuredOutputError(
+            f"{model_label} truncated structured JSON output at max_output_tokens "
+            f"({tokens_part}{reason_part}{reasoning_part}). Increase max_output_tokens and retry.",
+            finish_reason=resolved_finish_reason,
+            reasoning_tokens=resolved_reasoning_tokens,
+        )
+
+    if (resolved_finish_reason is not None and exc.finish_reason != resolved_finish_reason) or (
+        resolved_reasoning_tokens is not None and exc.reasoning_tokens != resolved_reasoning_tokens
+    ):
+        return StructuredOutputError(
+            str(exc),
+            status_code=exc.status_code,
+            finish_reason=resolved_finish_reason,
+            reasoning_tokens=resolved_reasoning_tokens,
+        )
+    return exc
 
 
 def to_openai_response_format(response_format: ResponseFormat) -> Mapping[str, Any]:

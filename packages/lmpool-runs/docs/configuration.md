@@ -149,16 +149,17 @@ literal and is not interpolated again. These overrides address defaults and
 registered provider/helper/host leaves, rather than arbitrary job or pool fields.
 
 `RequestOptions` distinguishes omission from `None`, `0`, `False` and empty lists.
-Nested preferences merge by field; arrays replace. An output cap of `null`
+Preferences and output expansion merge by field. Arrays replace. An output cap of `null`
 clears an inherited cap to the owner's fallback: completion derives
 `min(1024, model maximum)`, judging uses 512, and candidate generation 1024.
 Positive authored caps must fit. Direct online/batch pools consume typed
 `PoolConfig.request_defaults` with the same planning/dispatch precedence.
 
 Completion supports the full shared request contract. Annotation, adjudication,
-tournament, candidate generation and panel jobs support cap, temperature and
-preferences; they own their generated response contracts. Batch rejects active
-streaming and request/first-chunk timeouts. Batch pool documents reject online
+tournament, candidate generation and panel jobs support the cap, temperature,
+reasoning effort, output expansion and preferences. They own their generated
+response contracts. Batch rejects enabled expansion, active streaming and
+request/first-chunk timeouts. Batch pool documents reject online
 retry, circuit-breaker, capacity-wait and decision-default controls.
 
 Completion uses `job.reduction.instructions`, optionally overridden per part;
@@ -217,6 +218,40 @@ the task's nested `job:` mapping or in workspace job defaults.
 
 Annotation-specific settings belong to the [annotation compiler](../../lmpool-annotation/docs/runs.md#configuration-defaults); judging and calibration settings belong to their [adjudication](../../lmpool-adjudication/docs/runs.md) and [calibration](../../lmpool-calibration/docs/runs.md) plugins.
 
+## Reasoning and truncated output
+
+A reasoning model can spend its output budget before producing JSON.
+Set `job.request.reasoning_effort` to override the pool default. See
+[provider mapping](../../lmpool-providers/docs/configuration.md#reasoning-effort)
+for deployment settings. This online example starts at 512 tokens and allows
+two increases, first to 1024 and then to 2048.
+
+```yaml
+job:
+  request:
+    reasoning_effort: low
+    max_output_tokens: 512
+    output_token_expansion:
+      enabled: true
+      multiplier: 2
+      max_tokens: 2048
+      max_expansions: 2
+```
+
+Expansion defaults to off. A provider stop of `length` or `max_tokens` can
+trigger a larger retry for invalid structured output, a rejected result,
+missing text or an unstructured completion. Valid structured responses are
+accepted. Chunks and intermediate reductions keep their planned caps.
+Each increase must fit the deployment's output, context and token-rate limits.
+Parts share the job's estimated cost limit, including billed failed attempts.
+When no larger retry fits, the truncation fails. Batch jobs reject enabled
+expansion. Set their output cap explicitly.
+
+Inspect `RunRepository.attempt_details(run_id)` to compare
+`requested_output_tokens`, `finish_reason`, `output_tokens` and
+`reasoning_tokens` on failed and successful calls. Missing provider details
+are null. Reasoning tokens are already part of billed output tokens.
+
 ## Host settings
 
 These paths belong under workspace `runtime`, never in a job. CLI flags override
@@ -254,9 +289,9 @@ identities atomically. Recovery uses the all-inline envelope and never rereads
 source/pool/workspace files. Credentials resolve from captured env references.
 New admission limits govern new reads.
 
-Run SQLite schema is 7; older schemas fail without mutation. Batch snapshot
-schema is 2, capturing lifetime and transient/structural failure thresholds;
-polling cadence may change operationally. Configuration capture is contract 3.
+Run SQLite schema 8 and batch snapshot schema 3 retain attempt telemetry.
+Older versions are rejected without rewriting the files. Request options use
+contract 3. Configuration capture remains at contract 3.
 Compiler contracts: completion 3, annotation 3, adjudication 4, tournament 2,
 candidate generation 2, panel 2, graph 3, calibration evaluation 2. Graph contract
 3 aligns nested input paths with multipart output maps and array indexes.

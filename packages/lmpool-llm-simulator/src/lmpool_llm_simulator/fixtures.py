@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import hashlib
@@ -40,6 +39,9 @@ def request_document(call: ProviderCall) -> dict[str, object]:
         "chunk_index": call.chunk_index,
         "max_output_tokens": call.max_output_tokens,
         "temperature": call.temperature,
+        **(
+            {"reasoning_effort": call.reasoning_effort} if call.reasoning_effort is not None else {}
+        ),
         "response_format": (
             None
             if spec is None

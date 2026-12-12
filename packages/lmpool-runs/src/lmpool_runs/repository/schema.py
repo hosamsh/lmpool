@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import sqlite3
@@ -37,7 +36,7 @@ class SchemaMixin(RepositoryBase):
                 return
             db.execute("PRAGMA journal_mode = WAL").fetchone()
             db.executescript(
-                """
+                f"""
                 BEGIN IMMEDIATE;
                 CREATE TABLE worker_policy (
                     singleton INTEGER PRIMARY KEY CHECK(singleton=1),
@@ -83,6 +82,9 @@ class SchemaMixin(RepositoryBase):
                     cached_input_tokens INTEGER NOT NULL DEFAULT 0,
                     cache_write_input_tokens INTEGER NOT NULL DEFAULT 0,
                     output_tokens INTEGER NOT NULL DEFAULT 0,
+                    requested_output_tokens INTEGER,
+                    finish_reason TEXT,
+                    reasoning_tokens INTEGER,
                     external_attempt_key TEXT,
                     output_text TEXT,
                     FOREIGN KEY (run_id, part_id) REFERENCES parts(run_id, part_id)
@@ -247,7 +249,7 @@ class SchemaMixin(RepositoryBase):
                     VALUES(NEW.run_id,NEW.generation,NEW.updated_at,'provider_batch.updated','provider_batch',NEW.part_id,
                         json_object('part_id',NEW.part_id));
                 END;
-                PRAGMA user_version = 7;
+                PRAGMA user_version = {RUN_SCHEMA_VERSION};
                 COMMIT;
                 """
             )

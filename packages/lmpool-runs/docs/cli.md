@@ -427,7 +427,7 @@ credential env references resolve at runtime. `runtime.state`, `runtime.sqlite`,
 `runtime.worker`/`watch` and existing input budgets use the same typed resolver.
 Explicit invocation flags override these defaults. Shared database claimants
 must agree on lease policy; host settings never replace accepted job semantics.
-Run schema 7 is forward-only and rejects earlier state databases.
+Run schema 8 is forward-only and rejects earlier state databases.
 See [workspace examples](guide.md#7-preview-workspace-configuration).
 See [Unified configuration](../../../.process/SETUP.md#configuration) for domain defaults, pure-helper
 registration, quota/export/tabular policy and current capture versions.

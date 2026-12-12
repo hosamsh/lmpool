@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -40,7 +39,13 @@ from lmpool_annotation import (
     prepare_annotations,
 )
 
-_ANNOTATION_REQUEST_FIELDS = ("max_output_tokens", "temperature", "preferences")
+_ANNOTATION_REQUEST_FIELDS = (
+    "max_output_tokens",
+    "temperature",
+    "reasoning_effort",
+    "preferences",
+    "output_token_expansion",
+)
 
 _ANNOTATION_DESCRIPTOR = JobKindDescriptor(
     kind=JobKind.ANNOTATION,
@@ -241,8 +246,9 @@ class AnnotationCompiler(IdentityJobProjections, InlineDocumentResolution):
             tasks, allow_extra_annotations=validation.allow_extra_annotations
         )
         task_fields = prepared.groups[0].task_fields
+        request = options.apply(prepared.request)
         return CompiledJob(
-            request=options.apply(prepared.request),
+            request=request,
             validator=prepared.validator(),
             validator_id=f"lmpool.annotation:{spec.name}:{','.join(task_fields)}",
             dependencies=dict(prepared.dependencies),
@@ -272,7 +278,10 @@ class AnnotationCompiler(IdentityJobProjections, InlineDocumentResolution):
                 ],
                 "tasks": [task.to_config_dict() for task in tasks],
                 "context": None if sequencing is None else sequencing.to_metadata(),
-                "request": {"max_output_tokens": max_output_tokens},
+                "request": {
+                    "max_output_tokens": max_output_tokens,
+                    "reasoning_effort": request.reasoning_effort,
+                },
                 "batching": batching.to_config_dict(),
                 "validation": {"allow_extra_annotations": validation.allow_extra_annotations},
                 "response_schema": schema,

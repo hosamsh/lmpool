@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import asyncio
@@ -26,13 +25,20 @@ from lmpool.errors import (
     ConfigurationError,
     FailureKind,
     ModelUnavailableError,
+    OutputTruncatedError,
     RejectedResultError,
     StreamInterruptedError,
     StructuredOutputError,
     UnsupportedBackendError,
 )
 from lmpool.execution.assembler import ResponseAssembler
+from lmpool.execution.budget_guard import CostBudgetGuard, unit_baseline_cost
 from lmpool.execution.cleanup import finish_cleanup
+from lmpool.execution.expansion import (
+    TRUNCATION_FINISH_REASONS,
+    UnitExpansion,
+    is_length_truncation,
+)
 from lmpool.execution.failures import classify_failure
 from lmpool.execution.health import HealthDecision, HealthRegistry
 from lmpool.execution.reducer import SimpleReducer, build_reduce_request
@@ -58,13 +64,17 @@ from lmpool.execution.units import (
     work_label,
 )
 from lmpool.logging import ContextLoggerAdapter, get_logger
-from lmpool.model import ModelSpec, PoolPolicy
+from lmpool.model import CostBound, ModelSpec, PoolPolicy
 from lmpool.planning.plan import ExecutionPlan, ModelAssignment, ReduceRequest, ReduceUnit, WorkUnit
 from lmpool.request import CompletionRequest
 from lmpool.response import CompletionResponse, Usage
 from lmpool.scheduling.capacity import CapacityReservation, CapacityState
 from lmpool.scheduling.scheduler import ScheduledAssignment, Scheduler
-from lmpool.structured import structured_metadata_for_content
+from lmpool.structured import (
+    explain_structured_output_error,
+    sanitize_finish_reason,
+    structured_metadata_for_content,
+)
 from lmpool.tracing import JobTraceRecorder
 
 __all__ = [
@@ -117,6 +127,7 @@ class Executor:
         observer: ExecutionObserver | None = None,
         initial_completed: Sequence[AcceptedUnit] = (),
         max_attempts: int | None = None,
+        cost_budget_guard: CostBudgetGuard | None = None,
     ) -> CompletionResponse:
         trace = await self._start_trace(request, plan)
         run_id = trace.job_id if trace is not None else uuid.uuid4().hex[:12]
@@ -137,6 +148,13 @@ class Executor:
             else replace(self.retry_policy, max_attempts=max_attempts)
         )
         global_semaphore = asyncio.Semaphore(max(1, subrequest_limit))
+        if (
+            cost_budget_guard is None
+            and self.policy is not None
+            and self.policy.max_estimated_cost is not None
+        ):
+            cost_budget_guard = CostBudgetGuard.from_plan(plan, self.policy)
+        expansion_blocked = frozenset(unit.id for unit in plan.reduce_units if not unit.is_final)
 
         def run_unit(
             scheduled: ScheduledAssignment,
@@ -152,6 +170,8 @@ class Executor:
                 wasted,
                 observer,
                 retry_policy,
+                cost_budget_guard=cost_budget_guard,
+                expansion_blocked=expansion_blocked,
             )
 
         try:
@@ -263,25 +283,58 @@ class Executor:
         wasted: list[WastedCall] | None = None,
         observer: ExecutionObserver | None = None,
         retry_policy: RetryPolicy | None = None,
+        *,
+        cost_budget_guard: CostBudgetGuard | None = None,
+        expansion_blocked: frozenset[str] = frozenset(),
     ) -> Completed:
         active_retry_policy = retry_policy or self.retry_policy
         candidates = self._failover_candidates(
             assignment,
             allow_failover=active_retry_policy.allow_failover,
         )
+        expansion = self._unit_expansion(assignment, request, cost_budget_guard, expansion_blocked)
+        current = assignment
+        expansions_used = 0
 
         async def call(candidate: Assignment, attempt: int) -> Completed:
-            return await self._run_candidate(
-                candidate,
-                request,
-                global_semaphore,
-                attempt,
-                trace,
-                execution_logger,
-                validate_result,
-                wasted,
-                observer,
-            )
+            nonlocal current, expansions_used
+            if attempt == 1:
+                current = candidate
+                expansions_used = 0
+                if expansion is not None and expansion.last_truncation is not None:
+                    resized = expansion.grow(candidate)
+                    if resized is None:
+                        raise expansion.last_truncation
+                    current = resized
+            while True:
+                if expansion is not None and expansion.last_truncation is not None:
+                    if not expansion.reserve(current):
+                        raise expansion.last_truncation
+                try:
+                    return await self._run_candidate(
+                        current,
+                        request,
+                        global_semaphore,
+                        attempt + expansions_used,
+                        trace,
+                        execution_logger,
+                        validate_result,
+                        wasted,
+                        observer,
+                        expansion=expansion,
+                    )
+                except BackendError as error:
+                    if expansion is None or not is_length_truncation(error):
+                        raise
+                    expansion.last_truncation = error
+                    expansion.truncated_output_tokens = current.assignment.estimated_output_tokens
+                    if expansions_used >= expansion.policy.max_expansions:
+                        raise
+                    resized = expansion.grow(current)
+                    if resized is None:
+                        raise
+                    current = resized
+                    expansions_used += 1
 
         try:
             return await retry_with_failover(
@@ -300,6 +353,7 @@ class Executor:
                 },
             )
             for failure_type in (
+                OutputTruncatedError,
                 UnsupportedBackendError,
                 CapacityTimeoutError,
                 RejectedResultError,
@@ -311,6 +365,26 @@ class Executor:
                 ):
                     raise exc.failures[0] from exc
             raise
+
+    def _unit_expansion(
+        self,
+        assignment: Assignment,
+        request: CompletionRequest,
+        guard: CostBudgetGuard | None,
+        blocked: frozenset[str],
+    ) -> UnitExpansion | None:
+        policy = request.output_token_expansion
+        work_unit = assignment.work_unit
+        if not policy.enabled or work_unit.kind == "chunk" or work_unit.id in blocked:
+            return None
+        cost_bound = self.policy.cost_bound if self.policy is not None else CostBound.PESSIMISTIC
+        candidates = work_unit.candidate_assignments or (assignment.assignment,)
+        return UnitExpansion(
+            policy=policy,
+            unit_key=(work_unit.part_id, work_unit.id),
+            unit_baseline=unit_baseline_cost(candidates, cost_bound),
+            guard=guard,
+        )
 
     def _failover_candidates(
         self, assignment: Assignment, *, allow_failover: bool
@@ -362,6 +436,8 @@ class Executor:
         validate_result: ResultValidator | None = None,
         wasted: list[WastedCall] | None = None,
         observer: ExecutionObserver | None = None,
+        *,
+        expansion: UnitExpansion | None = None,
     ) -> Completed:
         started = time.perf_counter()
         model_pool_name = assignment.model_spec.name
@@ -374,7 +450,13 @@ class Executor:
         scheduler_reservation_pending = from_scheduler
         provider_payload: Mapping[str, Any] | None = None
 
-        async def record_failure(error: BaseException, *, usage: Usage | None = None) -> None:
+        async def record_failure(
+            error: BaseException,
+            *,
+            usage: Usage | None = None,
+            finish_reason: str | None = None,
+            reasoning_tokens: int | None = None,
+        ) -> None:
             await self._record_call_failure(
                 assignment=assignment,
                 attempt=attempt,
@@ -387,7 +469,14 @@ class Executor:
                 usage=usage,
             )
             if observer is not None:
-                await observer.attempt_failed(assignment, attempt, error, usage)
+                await observer.attempt_failed(
+                    assignment,
+                    attempt,
+                    error,
+                    usage,
+                    finish_reason=finish_reason,
+                    reasoning_tokens=reasoning_tokens,
+                )
 
         try:
             try:
@@ -445,6 +534,7 @@ class Executor:
 
                 scheduler_reservation_pending = False
                 result_usage: Usage | None = None
+                result: BackendResult | None = None
                 try:
                     result = await self._backend_complete(assignment, request, backend)
                     result_usage = result.usage
@@ -452,9 +542,22 @@ class Executor:
                         await asyncio.to_thread(
                             self._accept_or_raise,
                             request,
-                            assignment.work_unit,
-                            result.content,
+                            assignment,
+                            result,
                             validate_result,
+                        )
+                    if (
+                        expansion is not None
+                        and request.response_format is None
+                        and result.finish_reason in TRUNCATION_FINISH_REASONS
+                    ):
+                        raise OutputTruncatedError(
+                            f"model {model_pool_name!r} stopped at max_output_tokens "
+                            f"({result.usage.output_tokens}/"
+                            f"{assignment.assignment.estimated_output_tokens}).",
+                            usage=result.usage,
+                            finish_reason=result.finish_reason,
+                            reasoning_tokens=result.reasoning_tokens,
                         )
                 except BackendError as exc:
                     if isinstance(exc, StreamInterruptedError):
@@ -464,21 +567,34 @@ class Executor:
                         )
                     elif result_usage is None and exc.usage is not None:
                         result_usage = exc.usage
-                    decision = self.health.record_failure(
-                        model_pool_name,
-                        classify_failure(exc),
-                        retry_after=exc.retry_after,
-                    )
-                    await self._record_health_decision(trace, decision)
-                    if result_usage is not None and wasted is not None:
-                        wasted.append(
-                            WastedCall(
-                                part_id=assignment.work_unit.part_id,
-                                model_spec=assignment.model_spec,
-                                usage=result_usage,
-                            )
+                    exc.usage = result_usage
+                    if result is not None:
+                        exc.finish_reason = result.finish_reason
+                        exc.reasoning_tokens = result.reasoning_tokens
+                    if not is_length_truncation(exc):
+                        decision = self.health.record_failure(
+                            model_pool_name,
+                            classify_failure(exc),
+                            retry_after=exc.retry_after,
                         )
-                    await record_failure(exc, usage=result_usage)
+                        await self._record_health_decision(trace, decision)
+                    if result_usage is not None:
+                        if wasted is not None:
+                            wasted.append(
+                                WastedCall(
+                                    part_id=assignment.work_unit.part_id,
+                                    model_spec=assignment.model_spec,
+                                    usage=result_usage,
+                                )
+                            )
+                        if expansion is not None:
+                            expansion.wasted_cost += cost_for(assignment.model_spec, result_usage)
+                    await record_failure(
+                        exc,
+                        usage=result_usage,
+                        finish_reason=exc.finish_reason,
+                        reasoning_tokens=exc.reasoning_tokens,
+                    )
                     raise
                 finally:
                     await finish_cleanup(
@@ -648,6 +764,7 @@ class Executor:
         result_usage: Usage | None = None
         model_name: str | None = None
         finish_reason: str | None = None
+        reasoning_tokens: int | None = None
         end_metadata: Mapping[str, Any] = {}
         try:
             while True:
@@ -679,7 +796,8 @@ class Executor:
                 elif isinstance(event, StreamEnd):
                     result_usage = event.usage
                     model_name = event.model_name
-                    finish_reason = event.finish_reason
+                    finish_reason = sanitize_finish_reason(event.finish_reason)
+                    reasoning_tokens = event.reasoning_tokens
                     end_metadata = dict(event.raw_metadata)
         finally:
             aclose = getattr(stream, "aclose", None)
@@ -693,6 +811,8 @@ class Executor:
                 partial_content="".join(chunks),
                 usage=result_usage,
                 classification=FailureKind.REJECTED,
+                finish_reason=finish_reason,
+                reasoning_tokens=reasoning_tokens,
             )
         return BackendResult(
             content="".join(chunks),
@@ -706,6 +826,8 @@ class Executor:
                     "finish_reason": finish_reason,
                 },
             },
+            finish_reason=finish_reason,
+            reasoning_tokens=reasoning_tokens,
         )
 
     @staticmethod
@@ -766,23 +888,48 @@ class Executor:
             f"Streamed call for model {assignment.model_spec.name!r} broke after "
             f"{len(chunks)} chunk(s): {exc}",
             partial_content="".join(chunks),
-            usage=result_usage,
+            usage=exc.usage
+            if isinstance(exc, BackendError) and exc.usage is not None
+            else result_usage,
             classification=classification,
+            finish_reason=exc.finish_reason if isinstance(exc, BackendError) else None,
+            reasoning_tokens=exc.reasoning_tokens if isinstance(exc, BackendError) else None,
         )
 
     def _accept_or_raise(
         self,
         request: CompletionRequest,
-        work_unit: ExecutableUnit,
-        content: str,
+        assignment: Assignment,
+        result: BackendResult,
         validate_result: ResultValidator | None,
     ) -> None:
+        work_unit = assignment.work_unit
+        content = result.content
         if request.response_format is not None:
-            structured_metadata_for_content(content, request.response_format)
+            try:
+                structured_metadata_for_content(content, request.response_format)
+            except StructuredOutputError as exc:
+                enriched = explain_structured_output_error(
+                    exc,
+                    content=content,
+                    model_name=result.model_name or assignment.model_spec.model,
+                    raw_metadata=result.raw_metadata,
+                    output_tokens=result.usage.output_tokens,
+                    max_output_tokens=assignment.assignment.estimated_output_tokens,
+                    finish_reason=result.finish_reason,
+                    reasoning_tokens=result.reasoning_tokens,
+                )
+                if enriched is not exc:
+                    raise enriched from None
+                raise
         if validate_result is not None:
             reason = validate_result(work_unit.part_id, content)
             if reason:
-                raise RejectedResultError(reason)
+                raise RejectedResultError(
+                    reason,
+                    finish_reason=result.finish_reason,
+                    reasoning_tokens=result.reasoning_tokens,
+                )
 
     def _backend_for(self, model_spec: ModelSpec) -> Backend:
         backend = self.backends.get(model_spec.name) or self.backends.get(model_spec.provider)

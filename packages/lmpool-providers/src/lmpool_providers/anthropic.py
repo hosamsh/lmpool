@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -23,9 +22,13 @@ from lmpool.errors import (
     RateLimitedError,
     StructuredOutputError,
 )
+from lmpool.request_options import clamp_reasoning_effort
 from lmpool.response import Usage
 from lmpool.structured import _parse_json_content, structured_spec_from_response_format
+from lmpool.telemetry import extract_reasoning_tokens, sanitize_finish_reason
 from lmpool.validation import field, mutable_json
+
+from ._reasoning import effort_problem
 
 if TYPE_CHECKING:
     from anthropic import AsyncAnthropic
@@ -48,7 +51,7 @@ _BATCH_STATUSES: dict[str, ProviderBatchStatus] = {
 }
 ANTHROPIC_EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
 ANTHROPIC_CACHE_TTLS = ("5m", "1h")
-_SUPPORTED_OPTIONS = frozenset({"effort", "prompt_cache"})
+_SUPPORTED_OPTIONS = frozenset({"effort", "supported_efforts", "prompt_cache"})
 _UNSUCCESSFUL_RESULTS = {
     "canceled": "Anthropic batch request was canceled before processing.",
     "expired": "Anthropic batch request expired before processing.",
@@ -159,7 +162,10 @@ class AnthropicBackend:
             raise _provider_error(exc, call.model) from None
         if _is_refusal(response):
             raise ContentFilterError(
-                "refusal", response.model_dump(mode="json"), usage=_usage_from_response(response)
+                "refusal",
+                response.model_dump(mode="json"),
+                usage=_usage_from_response(response),
+                reasoning_tokens=extract_reasoning_tokens(response.usage),
             )
         content = "".join(block.text for block in response.content if isinstance(block, TextBlock))
         if not content:
@@ -175,6 +181,8 @@ class AnthropicBackend:
             model_name=response.model,
             latency=time.perf_counter() - started,
             raw_metadata=response.model_dump(mode="json"),
+            finish_reason=sanitize_finish_reason(response.stop_reason),
+            reasoning_tokens=extract_reasoning_tokens(response.usage),
         )
 
     def stream(self, call: ProviderCall) -> AsyncIterator[StreamChunk | StreamEnd]:
@@ -217,7 +225,10 @@ class AnthropicBackend:
                 yield StreamEnd(
                     usage=_usage_from_response(response),
                     model_name=response.model,
-                    finish_reason="content_filter" if refusal else response.stop_reason,
+                    finish_reason="content_filter"
+                    if refusal
+                    else sanitize_finish_reason(response.stop_reason),
+                    reasoning_tokens=extract_reasoning_tokens(response.usage),
                     raw_metadata=response.model_dump(mode="json"),
                 )
         except BackendError:
@@ -402,7 +413,7 @@ class AnthropicBackend:
 
 
 def validate_anthropic_model(model: ModelSpec) -> None:
-    problem = _option_problem(model.provider_options)
+    problem = _option_problem(model.provider_options, model.supports_reasoning)
     if problem is not None:
         raise InvalidModelConfigError(f"model {model.name!r}: {problem}")
     if model.provider_options.get("prompt_cache") is None:
@@ -420,7 +431,7 @@ def validate_anthropic_model(model: ModelSpec) -> None:
         )
 
 
-def _option_problem(options: Mapping[str, Any]) -> str | None:
+def _option_problem(options: Mapping[str, Any], enabled: bool | None = None) -> str | None:
     unknown = sorted(set(options) - _SUPPORTED_OPTIONS)
     if unknown:
         return (
@@ -429,11 +440,15 @@ def _option_problem(options: Mapping[str, Any]) -> str | None:
             + "; supported: "
             + ", ".join(sorted(_SUPPORTED_OPTIONS))
         )
-    effort = options.get("effort")
-    if effort is not None and effort not in ANTHROPIC_EFFORT_LEVELS:
-        return "anthropic provider_options.effort must be one of: " + ", ".join(
-            ANTHROPIC_EFFORT_LEVELS
-        )
+    problem = effort_problem(
+        options,
+        pin="effort",
+        subset="supported_efforts",
+        levels=ANTHROPIC_EFFORT_LEVELS,
+        enabled=enabled,
+    )
+    if problem:
+        return "anthropic " + problem
     ttl = options.get("prompt_cache")
     if ttl is not None and ttl not in ANTHROPIC_CACHE_TTLS:
         return "anthropic provider_options.prompt_cache must be one of: " + ", ".join(
@@ -499,6 +514,14 @@ def normalize_anthropic_request(call: ProviderCall) -> dict[str, object]:
     if spec is not None:
         output_config["format"] = {"type": "json_schema", "schema": mutable_json(spec.schema)}
     effort = call.provider_options.get("effort")
+    if effort is None and call.reasoning_effort is not None:
+        canonical = call.reasoning_effort
+        effort = clamp_reasoning_effort(
+            canonical,
+            scale=ANTHROPIC_EFFORT_LEVELS,
+            target="low" if canonical in ("none", "minimal") else canonical,
+            supported=call.provider_options.get("supported_efforts"),
+        )
     if effort is not None:
         output_config["effort"] = effort
     if output_config:
@@ -577,14 +600,22 @@ def _batch_results(raw: bytes) -> BatchProviderResults:
                 BatchProviderError(custom_id=custom_id, message=_unsuccessful_result(outcome))
             )
             continue
+        message = cast(Mapping[str, Any], message)
         try:
-            content, usage, model_name = _batch_message(cast(Mapping[str, Any], message))
+            content, usage, model_name = _batch_message(message)
         except InvalidRequestError:
             errors.append(BatchProviderError(custom_id=custom_id, message="invalid batch usage"))
             continue
         except BackendError as rejected:
             errors.append(
-                BatchProviderError(custom_id=custom_id, message=str(rejected), usage=rejected.usage)
+                BatchProviderError(
+                    custom_id=custom_id,
+                    message=str(rejected),
+                    usage=rejected.usage,
+                    finish_reason=rejected.finish_reason
+                    or sanitize_finish_reason(message.get("stop_reason")),
+                    reasoning_tokens=extract_reasoning_tokens(message),
+                )
             )
             continue
         successes.append(
@@ -594,6 +625,8 @@ def _batch_results(raw: bytes) -> BatchProviderResults:
                 usage=usage,
                 model_name=model_name,
                 raw_metadata=row,
+                finish_reason=sanitize_finish_reason(message.get("stop_reason")),
+                reasoning_tokens=extract_reasoning_tokens(message),
             )
         )
     return BatchProviderResults(successes=tuple(successes), errors=tuple(errors))
@@ -642,6 +675,8 @@ def _missing_text(
             f"Anthropic {kind} contains no text content.",
             classification=FailureKind.STRUCTURAL,
             usage=billed,
+            finish_reason=sanitize_finish_reason(stop_reason),
+            reasoning_tokens=extract_reasoning_tokens(usage),
         )
     output = _token_count(usage, "output_tokens")
     thinking = _token_count(field(usage, "output_tokens_details"), "thinking_tokens")
@@ -654,6 +689,8 @@ def _missing_text(
         f"Anthropic {kind} reached max_tokens before any text{detail}; raise max_output_tokens.",
         classification=FailureKind.STRUCTURAL,
         usage=billed,
+        finish_reason=sanitize_finish_reason(stop_reason),
+        reasoning_tokens=extract_reasoning_tokens(usage),
     )
 
 

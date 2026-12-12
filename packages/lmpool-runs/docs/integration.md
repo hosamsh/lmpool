@@ -26,7 +26,7 @@ hook; `CompiledJob.graph_input_materializer` and its explicit identity convert
 accepted declared inputs into the normal inline child job. Graph compilation
 walks dependencies before consumers and captures every node template/identity.
 Child acceptance plus parent association is one fenced transaction in existing
-events, with accepted upstream revision/hash evidence; the current run schema is v7.
+events, with accepted upstream revision/hash evidence. The current run schema is v8.
 Failed-only reset reuses child checkpoints. Selected/all reset creates fresh
 children; descendants invalidate through existing dependency rules. Cost sync
 records deltas once, and actual attempts/ballots remain child evidence.
@@ -112,7 +112,7 @@ must already match. Indexed workers propagate host input/SQLite/lease policy
 to every service they build. Runtime origins remain separate from captured
 semantic configuration origins.
 
-The schema-7 `worker_policy` singleton binds the first successful claim's
+The `worker_policy` singleton binds the first successful claim's
 versioned lease schedule in the same write transaction as lease admission.
 Different schedules fail before takeover, even for old heartbeats. Each worker
 validates its own SQLite wait against the shared lease margin. Runtime policy

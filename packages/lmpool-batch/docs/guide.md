@@ -253,8 +253,13 @@ Permanent provider errors fail without consuming a transient polling allowance.
 All fields must be positive; failure thresholds are integers.
 Polling failure counts are separate from online per-candidate retry attempts.
 
-Snapshot schema 2 captures effective completion lifetime and both failure
-thresholds at submission; reattachment uses those settings even if current pool
+Snapshot schema 3 records the requested output cap, finish reason and reasoning
+token count on each attempt. Older snapshots require their matching build.
+Batch accepts `reasoning_effort` and rejects enabled `output_token_expansion`.
+Set `max_output_tokens` before submission.
+
+Snapshots capture effective completion lifetime and both failure thresholds at
+submission. Reattachment uses those settings even if current pool
 defaults change. Polling cadence remains operational. Direct `pool.complete`
 accepts `validator_id` with its validator and settles work at the transient ceiling.
 A local completion deadline still raises with the snapshot without cancelling

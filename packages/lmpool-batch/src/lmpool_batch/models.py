@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -14,6 +13,7 @@ from lmpool.errors import BatchSnapshotError, BatchSnapshotVersionError
 from lmpool.model import ModelLimits, ModelPricing, ModelSpec
 from lmpool.planning.explanation import CostForecast
 from lmpool.response import CompletionItem, CompletionResponse, Usage
+from lmpool.telemetry import sanitize_finish_reason, sanitize_reasoning_tokens
 
 __all__ = [
     "SCHEMA_VERSION",
@@ -27,7 +27,7 @@ __all__ = [
     "batch_model_view",
 ]
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 BatchJobStatus = Literal[
     "submitted",
     "running",
@@ -80,6 +80,15 @@ class BatchAttempt:
     usage: Usage = field(default_factory=Usage)
     cost: Decimal = Decimal("0")
     error: str | None = None
+    requested_output_tokens: int | None = None
+    finish_reason: str | None = None
+    reasoning_tokens: int | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "finish_reason", sanitize_finish_reason(self.finish_reason))
+        object.__setattr__(
+            self, "reasoning_tokens", sanitize_reasoning_tokens(self.reasoning_tokens)
+        )
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -90,6 +99,9 @@ class BatchAttempt:
             "usage": _usage_to_dict(self.usage),
             "cost": str(self.cost),
             "error": self.error,
+            "requested_output_tokens": self.requested_output_tokens,
+            "finish_reason": self.finish_reason,
+            "reasoning_tokens": self.reasoning_tokens,
         }
 
     @classmethod
@@ -102,6 +114,9 @@ class BatchAttempt:
             usage=_usage_from_dict(_mapping(value.get("usage", {}), "attempt usage")),
             cost=Decimal(str(value.get("cost", "0"))),
             error=_optional_str(value.get("error")),
+            requested_output_tokens=value.get("requested_output_tokens"),
+            finish_reason=value.get("finish_reason"),
+            reasoning_tokens=value.get("reasoning_tokens"),
         )
 
 

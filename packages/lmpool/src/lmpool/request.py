@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -7,7 +6,14 @@ from typing import Any, Literal, cast
 
 from .errors import InvalidRequestError
 from .reduction import ReductionOptions
-from .request_options import UNSET, RequestOptions, RequestPreferenceOptions, request_setting
+from .request_options import (
+    UNSET,
+    ReasoningEffort,
+    RequestOptions,
+    RequestOutputExpansionOptions,
+    RequestPreferenceOptions,
+    request_setting,
+)
 from .structured import ResponseFormat, normalize_response_format
 from .validation import immutable_mapping as _immutable_mapping
 from .validation import require_non_empty_string, require_string_mapping
@@ -102,6 +108,32 @@ class RequestPreferences:
 
 
 @dataclass(frozen=True, slots=True)
+class OutputTokenExpansion:
+    enabled: bool = cast(bool, UNSET)
+    multiplier: float = cast(float, UNSET)
+    max_tokens: int | None = cast(int | None, UNSET)
+    max_expansions: int = cast(int, UNSET)
+    options: RequestOutputExpansionOptions = field(
+        init=False, repr=False, compare=False, metadata={"serialize": False}
+    )
+
+    def __post_init__(self) -> None:
+        supplied: dict[str, Any] = {}
+        for name in ("enabled", "multiplier", "max_tokens", "max_expansions"):
+            if getattr(self, name) is UNSET:
+                object.__setattr__(
+                    self, name, request_setting(f"output_token_expansion.{name}").default
+                )
+            else:
+                supplied[name] = getattr(self, name)
+            request_setting(f"output_token_expansion.{name}").validate(
+                getattr(self, name), path=name, error_cls=InvalidRequestError
+            )
+        object.__setattr__(self, "multiplier", float(self.multiplier))
+        object.__setattr__(self, "options", RequestOutputExpansionOptions.from_mapping(supplied))
+
+
+@dataclass(frozen=True, slots=True)
 class CompletionRequest:
     messages: Sequence[Message]
     parts: Sequence[Part] = field(default_factory=tuple)
@@ -109,8 +141,10 @@ class CompletionRequest:
     response_format: ResponseFormat | None = None
     max_output_tokens: int | None = cast(int | None, UNSET)
     temperature: float | None = cast(float | None, UNSET)
+    reasoning_effort: ReasoningEffort | None = cast(ReasoningEffort | None, UNSET)  # noqa: RUF009
     metadata: Mapping[str, Any] = field(default_factory=dict)
     preferences: RequestPreferences = field(default_factory=RequestPreferences)
+    output_token_expansion: OutputTokenExpansion = field(default_factory=OutputTokenExpansion)
     reduction: ReductionOptions | None = None
     options: RequestOptions = field(
         init=False, repr=False, compare=False, metadata={"serialize": False}
@@ -149,7 +183,7 @@ class CompletionRequest:
             else normalize_response_format(self.response_format)
         )
         supplied: dict[str, Any] = {}
-        for name in ("max_output_tokens", "temperature"):
+        for name in ("max_output_tokens", "temperature", "reasoning_effort"):
             if getattr(self, name) is UNSET:
                 object.__setattr__(self, name, request_setting(name).default)
             else:
@@ -159,6 +193,14 @@ class CompletionRequest:
             raise InvalidRequestError("preferences must be a RequestPreferences instance")
         if self.preferences.options.supplied_fields:
             supplied["preferences"] = self.preferences.options.to_config_dict()
+        if not isinstance(self.output_token_expansion, OutputTokenExpansion):
+            raise InvalidRequestError(
+                "output_token_expansion must be an OutputTokenExpansion instance"
+            )
+        if self.output_token_expansion.options.supplied_fields:
+            supplied["output_token_expansion"] = (
+                self.output_token_expansion.options.to_config_dict()
+            )
         object.__setattr__(self, "options", RequestOptions.from_mapping(supplied))
         object.__setattr__(self, "messages", messages)
         object.__setattr__(self, "parts", tuple(normalized_parts))
@@ -173,6 +215,7 @@ __all__ = [
     "CompletionRequest",
     "Message",
     "MessageRole",
+    "OutputTokenExpansion",
     "Part",
     "RequestPreferences",
 ]

@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import math
@@ -233,6 +232,7 @@ class ModelSpec:
     quality: float = 1.0
     batch: BatchModelConfig | None = None
     quota_group: str | None = None
+    supports_reasoning: bool | None = None
     provider_options: Mapping[str, Any] = field(
         default_factory=lambda: MappingProxyType({}), hash=False
     )
@@ -291,6 +291,8 @@ class ModelSpec:
             if self.quota_group != self.quota_group.strip():
                 raise InvalidModelConfigError("quota_group must not have surrounding whitespace")
             object.__setattr__(self, "quota_group", self.quota_group)
+        if self.supports_reasoning is not None and not isinstance(self.supports_reasoning, bool):
+            raise InvalidModelConfigError("supports_reasoning must be a boolean or None")
 
 
 @dataclass(frozen=True, slots=True)
