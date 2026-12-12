@@ -392,6 +392,41 @@ cold estimates price the shared prefix at that rate, so a plan that passes its
 budget cannot be exceeded by the first call's cache write. Cost estimates
 require prices and limits that match your account.
 
+### Comparing cache savings
+
+For a Python online pool using `objective: cheapest`, compare a multipart
+request before execution. Use the pool model name and a measured hit rate
+for repeated shared instructions after the first call. For example, if
+80% of later calls reuse the full prefix on a model named `fast`:
+
+```python
+from decimal import Decimal
+from lmpool.cache_routing import CacheRouting
+
+routing = CacheRouting({"fast": Decimal("0.8")})
+report = routing.compare(pool.plan(request))
+print(report.baseline_cost, report.proposed_cost, report.estimated_savings)
+# Optional. Set once before serving requests on this pool.
+pool.scheduler.cache_routing = routing
+```
+
+The comparison groups parts and chunks with identical messages and eligible
+model names. It compares the usual cheapest cold choices with keeping each
+group on one model. Both estimates charge the first call per model in each
+group at the cold price, including configured writes. Unlisted models get
+zero assumed hits. Single requests and reductions use cold estimates.
+On resume, routing assumes a cold start for unfinished work. Pass
+`completed_unit_ids` to `compare` to exclude accepted units from both totals.
+
+Configure provider caching and prices separately. Routing can change which
+eligible model answers. If the hit rate is lower than expected, the higher
+cold price can cost more than ordinary cheapest scheduling. Concurrent starts,
+expiry, capacity fallback and retries can reduce savings. Check provider usage
+before relying on projected savings. Routing is off by default, applies only
+to online cheapest scheduling and stays off with an optimistic cost limit.
+It leaves plan order, budget checks and failover intact. Set
+`pool.scheduler.cache_routing = None` to disable it.
+
 ## 7. Typed decisions
 
 `OnlinePool.decide(DecisionCall(...))` answers named boolean, closed-choice,

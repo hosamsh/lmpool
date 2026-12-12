@@ -1,10 +1,10 @@
-
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from lmpool.cache_routing import CacheComparison, CacheRouting
 from lmpool.errors import CapacityTimeoutError, CostPolicyError, SchedulingError
 from lmpool.execution.health import PROBE_RETRY_SECONDS, HealthRegistry
 from lmpool.logging import get_logger
@@ -61,6 +61,7 @@ class Scheduler:
     models: Sequence[ModelSpec] = ()
     capacity_state: CapacityState | None = None
     window_seconds: float = 60.0
+    cache_routing: CacheRouting | None = None
 
     def __post_init__(self) -> None:
         if self.capacity_state is not None:
@@ -82,6 +83,14 @@ class Scheduler:
             raise SchedulingError("scheduler capacity map is unavailable")
         return self.capacities
 
+    @property
+    def active_cache_routing(self) -> CacheRouting | None:
+        if self.policy is None or self.policy.objective != "cheapest":
+            return None
+        if self.policy.max_estimated_cost is not None and self.policy.cost_bound == "optimistic":
+            return None
+        return self.cache_routing
+
     async def schedule(
         self,
         plan: ExecutionPlan,
@@ -89,6 +98,7 @@ class Scheduler:
         completed_unit_ids: Sequence[str] = (),
         in_flight_unit_ids: Sequence[str] = (),
         max_assignments: int | None = None,
+        _cache_comparison: CacheComparison | None = None,
     ) -> ScheduleDecision:
         limit = self._assignment_limit(max_assignments)
         completed = set(completed_unit_ids)
@@ -98,6 +108,10 @@ class Scheduler:
         best_wait: float | None = None
 
         probing_models: set[str] = set()
+        preferred: Mapping[str, str] = {}
+        if (routing := self.active_cache_routing) is not None:
+            comparison = _cache_comparison or routing.compare(plan, completed_unit_ids=unavailable)
+            preferred = comparison.preferred_models
 
         while len(scheduled) < limit:
             ready_units = self._ready_units(plan, completed=completed, unavailable=unavailable)
@@ -116,6 +130,12 @@ class Scheduler:
                     probing_models=probing_models,
                     snapshots=snapshots,
                 )
+                # Only prefer an already eligible, healthy and available deployment.
+                target = preferred.get(unit.id)
+                if target is not None:
+                    unit_options = [
+                        o for o in unit_options if o[2].model_name == target
+                    ] or unit_options
                 options.extend(unit_options)
                 future_waits.extend(unit_waits)
                 if unit_impossible:

@@ -5,6 +5,7 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable, Coroutine, Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 from typing import Any
 
 from lmpool.contracts import AcceptedUnit
@@ -50,13 +51,21 @@ class BackfillLoop:
         }
         expected_unit_ids = set(plan.all_unit_ids)
 
+        # Keep the cold-start decision local to this run across capacity refills.
+        schedule = self.scheduler.schedule
+        if (routing := self.scheduler.active_cache_routing) is not None:
+            comparison = await asyncio.to_thread(
+                routing.compare, plan, completed_unit_ids=tuple(completed)
+            )
+            schedule = partial(schedule, _cache_comparison=comparison)
+
         waited_seconds = 0.0
         pending: dict[asyncio.Task[Completed], str] = {}
         try:
             while not expected_unit_ids.issubset(completed):
                 available_slots = subrequest_limit - len(pending)
                 if available_slots > 0:
-                    decision = await self.scheduler.schedule(
+                    decision = await schedule(
                         plan,
                         completed_unit_ids=tuple(completed),
                         in_flight_unit_ids=tuple(pending.values()),

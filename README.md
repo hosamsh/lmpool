@@ -3,6 +3,8 @@ Key feature here is using **model bonding** to execute large jobs reliably.
 
 This project can be used to map/split the job into work pieces that fit each model's context window, distribute it across a pool of language/decision models according to available capacity, and reduce or combine results where the task requires it. Each model still keeps its own limits but the bond can work together to absorb more.
 
+Control the cost of large jobs with preflight estimates, price-aware scheduling and selective reruns. For repeated prompts, [compare cache savings](packages/lmpool/docs/guide.md#comparing-cache-savings) before opting into cache-aware scheduling.
+
 The project is split into packages under `packages/<name>/src/`.
 
 | Package | Purpose |
