@@ -64,7 +64,7 @@ def evaluate_judgments(
             kind = join.ineligible[(case.id, judge_id, trial_id)]
         decision = stable_decision(ab, ba) if kind == "eligible" else None
         reference = benchmark.reference_for(case_id)
-        correct = decision is not None and decision.value == reference.label
+        matched_reference = decision is not None and decision.value == reference.label
         case_results.append(
             {
                 "case_id": case_id,
@@ -76,7 +76,11 @@ def evaluate_judgments(
                 "ab": None if ab is None else ab.value,
                 "ba": None if ba is None else ba.value,
                 "status": kind,
-                "correct": correct if reference.resolved else None,
+                "correct": (
+                    matched_reference
+                    if (kind == "eligible" and decision is not None and reference.resolved)
+                    else None
+                ),
                 "protocol_identities": [
                     {
                         "panel": None if ballot.panel is None else ballot.panel.document(),
@@ -94,7 +98,7 @@ def evaluate_judgments(
             }
         )
         if kind == "eligible":
-            bootstrap[judge_id].append((case.group_id, float(correct)))
+            bootstrap[judge_id].append((case.group_id, float(matched_reference)))
     human_pairs = []
     for case in join.cases:
         humans = [

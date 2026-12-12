@@ -5,15 +5,15 @@ Use the local file commands below with saved evidence. Start with the
 
 ## Local calibration files
 
-Install `lmpool-calibration` to use `lmpool calibration`. These local
-commands do not load runs or workspace settings and reject `--config`.
+Install `lmpool-calibration` to use `lmpool calibration`. The saved-file
+commands reject `--config` and work without runs or workspace settings.
 
 Run `uv add lmpool-calibration` to install it. In the workspace prefix commands
 with `uv run`.
 Its benchmark/evidence/manifest inputs accept JSON or YAML. The
 [benchmark recipe](benchmarks.md)
 creates the files used below, with exact task/candidate receipts and a declared
-expected population. These commands perform no provider work or run persistence.
+expected population. Only `gate --run-job` requests job execution.
 
 Structured inputs must be application-selected regular UTF-8 files. `.json`
 files use strict JSON; other suffixes use JSON-compatible YAML. Every command
@@ -103,7 +103,15 @@ impossible event has an `infinite` status and a null value. Full output includes
 reliability bins and per-order diagnostics. See the
 [probability recipe](probabilities.md).
 
-### 1.5 Durable evaluation and application
+### 1.5 `gate BENCHMARK EVIDENCE [--policy FILE] [--baseline FILE] [--output FILE]`
+
+Use saved candidate evidence for an evaluation gate. Supply `--baseline` for a
+regression comparison. The command returns 0 for pass, 1 for fail, 2 for
+insufficient evidence and 3 for a gate error. Use `--bundle FILE` in place
+of the positional inputs to read a gate manifest. Adding `--run-job` runs the
+bundle's job through `lmpool-runs` first and can incur provider charges.
+
+### 1.6 Durable evaluation and application
 
 Install `lmpool-calibration[runs]` to add the job kinds
 `judge_calibration_evaluation` and `judge_calibration_apply` to the regular

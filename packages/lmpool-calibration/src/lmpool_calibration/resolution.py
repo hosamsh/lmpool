@@ -184,7 +184,7 @@ def resolve_reference(
             case_id, schema.dimension, raw_labels, unjudgeable, "no usable human judgments"
         )
     if policy.method is ResolutionMethod.UNANIMOUS:
-        return _resolve_unanimous(schema, usable, raw_labels, unjudgeable)
+        return _resolve_unanimous(schema, policy, usable, raw_labels, unjudgeable)
     if policy.method is ResolutionMethod.MAJORITY:
         return _resolve_majority(schema, policy, usable, raw_labels, unjudgeable)
     return _resolve_designated(schema, policy, judgments, usable, raw_labels, unjudgeable)
@@ -192,6 +192,7 @@ def resolve_reference(
 
 def _resolve_unanimous(
     schema: ReferenceSchema,
+    policy: ReferencePolicy,
     usable: tuple[HumanJudgment, ...],
     raw_labels: tuple[str, ...],
     unjudgeable: tuple[str, ...],
@@ -200,6 +201,10 @@ def _resolve_unanimous(
     case_id = usable[0].case_id
     if len(values) != 1:
         return _unresolved(case_id, schema.dimension, raw_labels, unjudgeable, "human disagreement")
+    if len(usable) < policy.min_support:
+        return _unresolved(
+            case_id, schema.dimension, raw_labels, unjudgeable, "insufficient human support"
+        )
     return _resolved(
         case_id,
         schema.dimension,

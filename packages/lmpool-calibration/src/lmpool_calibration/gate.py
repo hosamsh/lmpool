@@ -24,6 +24,7 @@ class EvaluationGatePolicy:
     min_agreement: float = 0.75
     min_coverage: float = 0.90
     min_cases: int = 1
+    min_cases_per_judge: int = 1
     min_groups: int = 1
     require_known_coverage: bool = True
     allow_unresolved_cases: bool = False
@@ -42,6 +43,7 @@ class EvaluationGatePolicy:
                 "min_agreement": {"type": "number", "minimum": 0, "maximum": 1},
                 "min_coverage": {"type": "number", "minimum": 0, "maximum": 1},
                 "min_cases": {"type": "integer", "minimum": 1},
+                "min_cases_per_judge": {"type": "integer", "minimum": 1},
                 "min_groups": {"type": "integer", "minimum": 1},
                 "require_known_coverage": {"type": "boolean"},
                 "allow_unresolved_cases": {"type": "boolean"},
@@ -62,6 +64,9 @@ class EvaluationGatePolicy:
                 raise CalibrationError(f"policy.{name} must lie within [0, 1]")
             object.__setattr__(self, name, float(val))
         require_positive_int(self.min_cases, "policy.min_cases", error_cls=CalibrationError)
+        require_positive_int(
+            self.min_cases_per_judge, "policy.min_cases_per_judge", error_cls=CalibrationError
+        )
         require_positive_int(self.min_groups, "policy.min_groups", error_cls=CalibrationError)
         for flag in ("require_known_coverage", "allow_unresolved_cases"):
             if not isinstance(getattr(self, flag), bool):
@@ -79,6 +84,7 @@ class EvaluationGatePolicy:
             "min_agreement": self.min_agreement,
             "min_coverage": self.min_coverage,
             "min_cases": self.min_cases,
+            "min_cases_per_judge": self.min_cases_per_judge,
             "min_groups": self.min_groups,
             "require_known_coverage": self.require_known_coverage,
             "allow_unresolved_cases": self.allow_unresolved_cases,
@@ -230,6 +236,7 @@ def evaluate_gate(
 
     judge_decisions: list[JudgeGateDecision] = []
     all_groups: set[str] = set()
+    all_decided_cases: set[str] = set()
     for judge_doc in selected_judges:
         jid = str(judge_doc.get("judge_id") or "")
         agreement_metric = (
@@ -249,6 +256,7 @@ def evaluate_gate(
         eligible_cases = _metric_int(coverage_metric, "denominator")
 
         judge_groups: set[str] = set()
+        judge_case_ids: set[str] = set()
         for row in case_results:
             if not isinstance(row, Mapping):
                 continue
@@ -258,11 +266,15 @@ def evaluate_gate(
                 continue
             if row.get("decision") is None or row.get("correct") is None:
                 continue
+            cid = row.get("case_id")
+            if isinstance(cid, str) and cid:
+                judge_case_ids.add(cid)
             gid = row.get("group_id")
             if isinstance(gid, str) and gid:
                 judge_groups.add(gid)
         matched_groups = len(judge_groups) if case_results else decided_cases
         all_groups.update(judge_groups)
+        all_decided_cases.update(judge_case_ids)
 
         j_reasons: list[str] = []
         j_insufficient = False
@@ -274,7 +286,7 @@ def evaluate_gate(
         if obs_coverage is None or obs_coverage < active_policy.min_coverage:
             j_insufficient = True
             j_reasons.append("insufficient_coverage")
-        if decided_cases < active_policy.min_cases or obs_agreement is None:
+        if decided_cases < active_policy.min_cases_per_judge or obs_agreement is None:
             j_insufficient = True
             j_reasons.append("insufficient_decided_cases")
         if matched_groups < active_policy.min_groups:
@@ -310,6 +322,16 @@ def evaluate_gate(
                 matched_groups=matched_groups,
             )
         )
+
+    distinct_decided_cases = (
+        len(all_decided_cases)
+        if case_results
+        else max((j.decided_cases for j in judge_decisions), default=0)
+    )
+    if distinct_decided_cases < active_policy.min_cases:
+        insufficient = True
+        if "insufficient_decided_cases" not in reasons:
+            reasons.append("insufficient_decided_cases")
 
     observed_agreements = [
         j.observed_agreement for j in judge_decisions if j.observed_agreement is not None
