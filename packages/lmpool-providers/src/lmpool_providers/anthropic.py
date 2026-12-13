@@ -107,7 +107,6 @@ class AnthropicBackend:
             binding = self._connection
             return AsyncAnthropic(
                 api_key=binding.credential.resolve(),
-                auth_token="",
                 base_url=binding.endpoint,
                 timeout=binding.timeout_seconds,
                 max_retries=0,
@@ -803,7 +802,9 @@ def _provider_error(exc: Exception, model: str) -> BackendError:
         if isinstance(error, Mapping) and isinstance(error.get("type"), str):
             provider_code = error["type"]
     classification = (
-        FailureKind.STRUCTURAL if status in STRUCTURAL_STATUS_CODES else FailureKind.TRANSIENT
+        FailureKind.STRUCTURAL
+        if status in STRUCTURAL_STATUS_CODES or isinstance(exc, (ValueError, TypeError))
+        else FailureKind.TRANSIENT
     )
     retry_after: float | None = None
     headers = getattr(getattr(exc, "response", None), "headers", None)
